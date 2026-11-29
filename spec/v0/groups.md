@@ -159,7 +159,14 @@ A member keeps an event, and passes it on, when:
 1. the envelope and the payload are well formed, and its signature
    verifies under `signer` by core section 2.1's rules;
 2. its `group` is the group's ID (for `founded`, its ID is);
-3. its `date` is at most 5 minutes in the future of the member's clock.
+3. its `date` is at most 5 minutes in the future of the member's clock;
+4. its `signer` is one of `member`'s keys among the events kept: its
+   member ID, or the new key of a `rotated` event of that member whose
+   statement verifies under a key already one of its keys (section 3.4).
+   This is worked out before any replay, whatever order the events came
+   in: an event that claims another member is never kept, ready or not.
+   An event signed with a key whose `rotated` event hasn't arrived yet
+   isn't kept either; it comes again with a later sync (section 6).
 
 It keeps it whether it counts or not: whether an event counts is the
 state's to say (section 3.5), from all the events kept, whatever order
@@ -263,9 +270,10 @@ replayed counts, the other doesn't. The rules:
 - **Conflicts** are settled by the replay's order: an event counts when
   its rules hold at its turn. An `unbanned` lifts the ban it names,
   whatever their dates.
-- **The daily cap**: an inviter's `joined` events are counted per UTC day
-  of their `date`; beyond the `capPerDay` in force, the extra ones (latest
-  `date`, then highest ID) don't count.
+- **The daily cap**: an inviter's `joined` events, among those kept
+  (so signed with one of the inviter's keys, section 3.2), are counted
+  per UTC day of their `date`; beyond the `capPerDay` in force, the
+  extra ones (latest `date`, then highest ID) don't count.
 - **A ban** takes a member out: its events after the ban's `lastSeq`
   don't count, it is no longer a member, and a `joined` naming it doesn't
   count until an `unbanned` lifts the ban.

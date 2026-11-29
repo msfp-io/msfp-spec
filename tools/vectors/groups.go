@@ -182,6 +182,11 @@ func check(e gEvent, group string, now int64) (*gKept, error) {
 	if k.date > now+300 {
 		return nil, errors.New("dated more than 5 minutes in the future")
 	}
+	// Its signer is one of its member's keys (section 3.2, item 4): these
+	// vectors don't rotate keys, so a member's one key is its member ID.
+	if k.signer != k.member {
+		return nil, errors.New("signer isn't one of its member's keys")
+	}
 	if k.typ == "founded" {
 		if e.ID != group {
 			return nil, errors.New("another group's founded event")
@@ -561,6 +566,16 @@ func groupEvents() ([]gEvent, string) {
 		}(),
 		ev("dated an hour ahead of the copy's clock", keyGC, c, 2, map[string]any{"type": "profile", "name": "C", "date": groupDate + 4000}),
 		ev("N again, with another seq 1: equivocation, both dropped", keyGN, n, 1, map[string]any{"type": "profile", "name": "N, again"}),
+		ev("C claims an event of A's two seqs ahead (a gap in A's seqs): not kept", keyGC, a, 9,
+			map[string]any{"type": "heir", "target": c, "ownerSeq": 9}),
+	}
+	// C claims A's joined events, earlier in the day of A's real
+	// invitation of B, up to A's daily cap: not kept, so B stays a member
+	// (section 3.5, the daily cap counts kept events only).
+	for i := range 5 {
+		other := newKey(sha([]byte(fmt.Sprintf("msfp-spec group forged newcomer %d", i)))).text()
+		bad = append(bad, ev(fmt.Sprintf("C claims A's joined %d, dated earlier the same day: not kept", i+1), keyGC, a, int64(100+i),
+			map[string]any{"type": "joined", "newMember": other, "name": "X", "ownerSeq": int64(100 + i), "date": groupDate + 1}))
 	}
 	return append(valid, bad...), g
 }
