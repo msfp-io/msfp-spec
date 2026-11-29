@@ -510,7 +510,8 @@ with a member doesn't change that: it isn't a link through the group.
 
 Each call is signed and answered as core sections 6 and 8 say. A call
 about a group the receiver isn't in, or from a caller the receiver
-doesn't hear for that group, gets the `404` of core section 6.4.
+doesn't hear for that group, gets the signed `404` `not-found`
+([core section 6.6](core.md#66-signing-answers-and-checking-them)).
 
 **Who is heard** (core section 6.5): on `group-sync` and `group-push`, a
 peer in state `paired` that is a member of the group in the receiver's
@@ -575,7 +576,7 @@ and not expired.
 Then it stores the caller as `paired` (or adds the group to an existing
 link's relations), and answers `200`, signed, with `nextCommitment` and
 `inbound`. Neither side sends a name: each knows the other's from its
-latest `profile`, or its `joined` (section 3.3). Refusals: the `404` above; `409` when
+latest `profile`, or its `joined` (section 3.3). Refusals: the `404` above; `409` `already-used` when
 that request or answer was already used. The receiver forgets what it
 sent once it expires or is used, and what was used once it would have
 expired.
@@ -602,7 +603,7 @@ does, and keeps the caller waiting for its operator. Answer `200`,
 signed, with `{}`.
 
 Refusals: `404` (signed: the caller is a peer) when a check fails or the
-part is off with the caller; `409` when the caller is already a member of
+part is off with the caller; `409` `join-refused` when the caller is already a member of
 the group linked with the receiver through it, or a member that can't be
 called, banned from it, or already waiting to join it (the code's use
 isn't spent). A member linked some other way is heard: a member back in
