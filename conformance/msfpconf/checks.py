@@ -330,6 +330,28 @@ class Suite(PartChecks, KeyChecks, GroupChecks):
     def new_address(self):
         return self.a.new_address or derive_address(self.address, 1)
 
+    def target_is_local(self):
+        """Whether the server under test runs on this suite's machine: its
+        address (or --connect) resolves to an address this machine can
+        bind. Only then can a call to loopback reach the suite (X1)."""
+        import socket
+        if not self.a.connect and not self.target:
+            return False
+        hp = self.a.connect or host_of(self.target)
+        h, _ = split_hostport(hp, 443)
+        try:
+            infos = socket.getaddrinfo(h, None)
+        except OSError:
+            return False
+        for fam, _, _, _, sa in infos:
+            try:
+                with socket.socket(fam, socket.SOCK_DGRAM) as so:
+                    so.bind((sa[0], 0))
+                return True
+            except OSError:
+                continue
+        return False
+
     def paired_checks(self):
         self.hello_checks()
         self.version_checks()
@@ -633,10 +655,28 @@ class Suite(PartChecks, KeyChecks, GroupChecks):
             return "state %s" % a.json["state"]
         self.check("W1", "core 9.2, 7.3", "hello waiting: 200 signed, state waiting", hello_waiting)
 
+        def server_hello_seen(wait=5):
+            """Whether the server's own hello reached this suite: the
+            operator's acceptance sends it (core 7.1 step 6). A few
+            seconds' grace for one in flight."""
+            end = time.time() + wait
+            while True:
+                if any(x["call"] == "hello" for x in self.peer.requests):
+                    return True
+                if time.time() >= end:
+                    return False
+                time.sleep(0.25)
+
+        def forced(what):
+            if server_hello_seen():
+                raise Skip("the server's operator had already accepted (its hello reached this suite), so this can't be told")
+            raise Fail("%s, and the server's own hello hasn't reached this suite: the operator hasn't accepted, so the "
+                       "peer's hello moved the server to paired (core 7.1)" % what)
+
         def cant_force():
             a = self.signed(self.hello("paired"), 200)
             if a.json.get("state") == "paired":
-                raise Skip("the server's operator had already accepted, so this can't be told")
+                forced("hello paired answered with state paired")
             again = self.signed(self.hello("waiting"), 200)
             if again.json.get("state") != "waiting":
                 raise Fail("a hello paired from a peer in state ours moved it on")
@@ -647,7 +687,7 @@ class Suite(PartChecks, KeyChecks, GroupChecks):
             a = c.call("libraries", {})
             if a.status == 200 and a.signed:
                 if self.signed(self.hello("waiting"), 200).json.get("state") == "paired":
-                    raise Skip("already accepted")
+                    forced("libraries answered 200 and hello says paired")
                 raise Fail("libraries answered 200 before the server's operator accepted")
             self.signed(a, 404, "not-found")
             return "signed 404 not-found"
@@ -785,8 +825,8 @@ class Suite(PartChecks, KeyChecks, GroupChecks):
         def checked_call():
             if not self.client.https:
                 raise Skip("--plain-http")
-            a = self.client.call("libraries", {})
-            return "libraries passed the trusted-or-named check (%s)" % a.status
+            self.signed(self.client.call("libraries", {}), 200)
+            return "libraries passed the trusted-or-named check, answered a signed 200"
         self.check("H5", "core 3.2", "over https, the calls that need trusted or named pass", checked_call)
 
         def no_pins():
@@ -1030,7 +1070,7 @@ class Suite(PartChecks, KeyChecks, GroupChecks):
             bad = []
             for name, hs in cases:
                 a = c.raw(p, body, hs)
-                if a.status == 200 or a.signed:
+                if a.signed or a.status != 404:
                     bad.append("%s: %s" % (name, a.short()))
             if bad:
                 raise Fail("expected the unsigned 404 for:\n" + "\n".join(bad))
@@ -1047,7 +1087,7 @@ class Suite(PartChecks, KeyChecks, GroupChecks):
             bad = []
             for name, hs in forms:
                 a = c.raw(p, body, hs)
-                if a.status == 200 or a.signed:
+                if a.signed or a.status != 404:
                     bad.append("%s: %s" % (name, a.short()))
             if bad:
                 raise Fail("expected the unsigned 404 for:\n" + "\n".join(bad))
@@ -1153,15 +1193,26 @@ class Suite(PartChecks, KeyChecks, GroupChecks):
         self.check("N2", "core 6.5", "a nonce used again in a new, validly signed request gets the unsigned 404", nonce_reused)
 
         def bound():
-            from . import ed25519
-            from .wire import answer_message
+            # A server can't pass self.signed() with a signature over another
+            # nonce or media type, so what N3 checks is this suite's own
+            # reader: two real answers to the same body, each one's
+            # signature moved onto the other, must both read as unsigned.
+            from .wire import Answer
             a = self.signed(self.hello("paired"), 200)
-            sig = unb64u(a.header(H_SIG).strip(), 64)
-            if ed25519.verify_strict(a.signer, answer_message(b64u(os.urandom(16)), a.status, a.media_type, a.body), sig):
-                raise Fail("the answer's signature verifies for another nonce")
-            if ed25519.verify_strict(a.signer, answer_message(a.nonce, a.status, "application/problem+json", a.body), sig):
-                raise Fail("the answer's signature verifies for another media type")
-            return "the signature covers the request's nonce and the answer's media type (core 6.3's five lines)"
+            b = self.signed(self.hello("paired"), 200)
+            if a.header(H_SIG).strip() == b.header(H_SIG).strip() and a.body == b.body:
+                raise Fail("two answers to requests of other nonces carry the same signature over the same body "
+                           "(core 6.3: the request's nonce is signed)")
+            keys = [a.signer]
+            for x, y in ((a, b), (b, a)):
+                hs = [(k, v) for k, v in y.headers if k.lower() != "msfp-signature"] + [(H_SIG, x.header(H_SIG))]
+                if Answer(y.status, hs, y.body, y.nonce, keys).signed:
+                    raise Fail("this suite's reader accepted an answer's signature over another request's nonce")
+                hs = [(k, v if k.lower() != "content-type" else "application/problem+json") for k, v in x.headers]
+                if Answer(x.status, hs, x.body, x.nonce, keys).signed:
+                    raise Fail("this suite's reader accepted an answer's signature under another media type")
+            return ("the signatures of two answers differ, and neither verifies for the other's nonce nor under another "
+                    "media type (core 6.3's five lines; this mostly checks the suite's reader)")
         self.check("N3", "core 6.3", "the answer's signature is bound to the request's nonce and the media type", bound)
 
     # ---- every answer (core 6.6, 8.2) ------------------------------------------------------------------------

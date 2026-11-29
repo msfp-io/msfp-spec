@@ -96,7 +96,11 @@ def main():
         report.write_json(a.json, {"version": __version__, "target": suite.target, "time": time.time(),
                                    "unclear": [{"section": s, "text": t} for s, t in suite.unclear],
                                    "defaults": [{"section": s, "text": t} for s, t in suite.defaults]})
-    return 1 if n["fail"] else 0
+    if n["fail"]:
+        return 1
+    # A paired run (--code) whose every media check skipped checked nothing
+    # the server shares: exit 3, with a warning, not 0.
+    return 3 if a.code and report.nothing_served_checked() else 0
 
 
 if __name__ == "__main__":

@@ -459,7 +459,7 @@ class FakeServer:
             if not a or a.status != 200 or not isinstance(a.json.get("id"), str):
                 return
             pid = a.json["id"]
-            every = 10 if "chatty" in self.faults else progress_seconds(a.json)
+            every = 10 if ("chatty" in self.faults or "flippaused" in self.faults) else progress_seconds(a.json)
             report = {"id": pid, "positionMs": 0} if "nopaused" in self.faults else {"id": pid, "positionMs": 0, "paused": True}
             if "quietpause" in self.faults:
                 # A viewer's server that says nothing while its viewer pauses.
@@ -470,6 +470,8 @@ class FakeServer:
                 while time.time() < end:
                     time.sleep(max(0, min(every, end - time.time())))
                     if time.time() < end:
+                        if "flippaused" in self.faults:     # the fault: paused flipped at every report, no viewer acting
+                            report = dict(report, paused=not report.get("paused"))
                         self.call(p, "progress", report)
             self.call(p, "stop", {"id": pid, "positionMs": -1 if "badstop" in self.faults else 0})
             return
@@ -640,13 +642,19 @@ class FakeServer:
             busy = self.inflight.get(claimed, 0) > 8
         if out is None:
             return self.send(h, 404, b"")
+        if out == "crash":          # the fault nonce500: a nonce it can't decode crashes the handler
+            return self.send(h, 500, b"")
         key, nonce, peer, signed404 = out
         if signed404:
             return self.send(h, 404, NF, nonce, self.sign_key(peer))
         if peer is not None and busy:
+            if "load500" in self.faults:        # the fault: overload answered 500
+                return self.send(h, 500, b"")
             return self.send(h, 429, problem(429, "rate-limited", "Too many requests", retryAfter=1), nonce,
                              self.sign_key(peer), extra=[("Retry-After", "1")])
         if peer is not None and not self.rate_ok(peer):
+            if "load500" in self.faults:
+                return self.send(h, 500, b"")
             return self.send(h, 429, problem(429, "rate-limited", "Too many requests", retryAfter=1), nonce,
                              self.sign_key(peer), extra=[("Retry-After", "1")])
         try:
@@ -681,13 +689,13 @@ class FakeServer:
         hs = [k.lower() for k in h.headers.keys()]
         vals = {}
         for name in ("msfp-key", "msfp-date", "msfp-nonce", "msfp-signature"):
-            if hs.count(name) != 1:
+            if hs.count(name) != 1 and not ("dupheader" in self.faults and hs.count(name) > 1):
                 return None
             v = h.headers.get(name).strip(" \t")
             if "," in v or re.search(r"\s", v):
                 return None
             vals[name] = v
-        if "?" in h.path or len(body) > 65536:
+        if "?" in h.path or (len(body) > 65536 and "bigbody" not in self.faults):
             return None
         ct = h.headers.get_all("Content-Type") or []
         if len(ct) != 1 or ct[0].split(";")[0].strip().lower() != "application/json":
@@ -699,9 +707,14 @@ class FakeServer:
             return None
         key = unb64u(vals["msfp-key"], 32)
         d = decimal(vals["msfp-date"])
-        if key is None or d is None or d == 0 or abs(time.time() - d) > 300 or d < int(self.started):
+        if key is None or d is None or d == 0:
+            return None
+        # The fault olddate: any date, but on pair (whose stale dates P checks, and a code used up would end the run).
+        if (abs(time.time() - d) > 300 or d < int(self.started)) and ("olddate" not in self.faults or call == "pair"):
             return None
         nonce, sig = vals["msfp-nonce"], unb64u(vals["msfp-signature"], 64)
+        if unb64u(nonce, 16) is None and "nonce500" in self.faults:
+            return "crash"
         if unb64u(nonce, 16) is None or sig is None or not ed25519.valid_point(key):
             return None
         if not ed25519.verify_strict(key, request_message("POST", self.host, h.path, vals["msfp-date"], nonce, body), sig):
@@ -860,7 +873,8 @@ class FakeServer:
         if st == "ended":
             self.peers.pop(peer.key, None)
             return 200, dumps({"state": "ended"}), sk
-        if st == "paired" and (peer.state == "theirs" or (peer.state == "gone" and peer.was_paired)):
+        if st == "paired" and (peer.state == "theirs" or (peer.state == "gone" and peer.was_paired)
+                               or ("forcepaired" in self.faults and peer.state == "ours")):
             peer.state = "paired"
         peer.versions = (j.get("core"), j.get("parts"))
         peer.pins = read_pins(j.get("certificates"))
@@ -1099,6 +1113,8 @@ class FakeServer:
             old = None
         mine = [p for p in self.playbacks.values() if p["peer"] is peer and p["live"] and p is not old]
         if purpose == "play" and len([p for p in mine if p["purpose"] == "play"]) >= lim["streams"] and "limits" not in self.faults:
+            if "busystreams" in self.faults:     # the fault: past the streams, the transcode budget's 503 (step 5 skipped)
+                return 503, problem(503, "server-busy", "The server is busy; try again shortly"), sk
             return 409, busy, sk
         if purpose == "download" and (len([p for p in mine if p["purpose"] == "download"]) >= lim["downloads"] or
                                       len([x for x in peer.downloads if x > now - 86400]) >= lim["downloadsPerDay"]):
@@ -1109,7 +1125,7 @@ class FakeServer:
         # for a target it doesn't make (MSFP Media playing 2.2, 2.7; base 4).
         refused = problem(409, "delivery-refused", "This delivery is refused")
         target = refused if "targettype" in self.faults else problem(409, "target-refused", "This target is refused")
-        if delivery == "file" and cp.get("parts", 1) > 1:
+        if delivery == "file" and cp.get("parts", 1) > 1 and "partsfile" not in self.faults:
             return 409, refused, sk
         subs = cp.get("subtitleTracks") or []
         if "burnSubtitle" in tr and tr["burnSubtitle"] not in [x["id"] for x in subs]:
@@ -1190,7 +1206,7 @@ class FakeServer:
             queue.append({"title": e["title"], "versionId": qcp["id"], "method": qm,
                           "protocol": "file" if qm == "direct" else "hls"})
         if j.get("queue") is not None:
-            out["queue"] = [e for e in queue if e]
+            out["queue"] = [e for e in queue if e] if "noqueue" not in self.faults else []   # the fault: the queue ignored
         layout = cp.get("previewLayout")
         self.playbacks[pid] = {"peer": peer, "live": True, "method": method, "takes": takes, "ticket": ticket,
                                "purpose": purpose, "copy": cp, "title": t, "queue": [e["title"] for e in queue if e],
@@ -1198,7 +1214,8 @@ class FakeServer:
                                "renditions": made, "sent": 0, "played": now, "kind": "playback",
                                # MPEG-TS segments: the baseline's (MSFP Media playing 2.7), or a remux asked in mp2t
                                "ts": (not delivery and "baselinemp4" not in self.faults)
-                               or (delivery == "remux" and str(j.get("mediaType", "")).endswith("/mp2t")),
+                               or (delivery == "remux" and (str(j.get("mediaType", "")).endswith("/mp2t")
+                                                            or "remuxts" in self.faults)),
                                "subtitles": served, "fontCount": fonts, "scanBytes": out.get("scanBytes"),
                                "sheetCount": -(-layout["tileCount"] // (layout["columns"] * layout["rows"])) if layout else 0}
         if old is not None:
@@ -1320,7 +1337,8 @@ class FakeServer:
         with self.lock:
             pid = self.tickets.get(parts[0])
             p = self.playbacks.get(pid) if pid else None
-            live = p is not None and p["live"] and (p["kind"] == "playback" or p["until"] > time.time())
+            live = p is not None and (p["live"] or ("stopticket" in self.faults and p["kind"] == "playback")) \
+                and (p["kind"] == "playback" or p["until"] > time.time())
         if not live:
             return self.send(h, 404, b"")
         name = "/".join(parts[1:])
@@ -1353,6 +1371,8 @@ class FakeServer:
                 body = body.replace(b"#EXT-X-ENDLIST\n", b"")
         elif name in ("seg0.ts", "seg-1.ts"):
             body, ctype, ranged = (bytes([0x47]) + bytes(187)) * 20, "video/mp2t", True
+            if "tsbytes" in self.faults:        # the fault: .ts segments that aren't MPEG-TS
+                body = bytes(range(256)) * 15
         elif name in ("init.mp4", "seg0.mp4", "seg-1.mp4"):
             body, ctype, ranged = (bytes(range(256)) * 40)[:4000], "video/mp4", True
         elif name == "file":

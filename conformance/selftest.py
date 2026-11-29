@@ -15,11 +15,18 @@
    over HTTPS both ways, with the self-test playing the server's
    operator. Every check must pass.
 
-3. The same run against the fake with deliberate faults (FAULTS below,
-   then CHOICE in a pass of its own): the checks aimed at each fault must
-   fail, so the suite is seen to catch what it checks.
+3. The same run against the fake with deliberate faults (FAULTS, CHOICE
+   and ALONE below): the checks aimed at each fault must fail, so the
+   suite is seen to catch what it checks. The faults run in groups where
+   no two aim at the same check (fault_runs), CHOICE's apart from
+   FAULTS', ALONE's each alone, so that no fault hides another behind
+   one check; --faults-alone runs every fault alone (an hour per ten
+   faults: about eight minutes a run).
 
-    python3 conformance/selftest.py [-v] [--vectors-only] [--quick] [--media DIR]
+    python3 conformance/selftest.py [-v] [--vectors-only] [--quick] [--faults-alone | --faults F1,F2] [--media DIR]
+
+--faults runs only the faults named (after the clean run), grouped as
+the whole fault pass groups them: to run one fault alone, name it alone.
 
 --quick skips part 3. --media names msfp-media's checkout (default:
 ../msfp-media, beside this repository). Exit 0 when every part passes."""
@@ -77,8 +84,8 @@ FAULTS = {
     "rangetoken": ["PB24"],         # an unknown range token refused with 400, not 409 (MSFP Media playing 2.7)
     "baseline": ["PB4"],            # the file served without delivery (MSFP Media playing 2.7: the baseline is HLS)
     "baselinecopy": ["PB4"],        # without delivery, a copy outside the baseline left unchanged (MSFP Media playing 2.7)
-    "baselinecap": ["PB4"],
-    "baselinemp4": ["M2"],          # the baseline served in mp4 segments (MSFP Media playing 2.7: MPEG-TS)         # without delivery, a copy above the cap left unchanged (MSFP Media playing 2.7)
+    "baselinecap": ["PB4"],         # without delivery, a copy above the cap left unchanged (MSFP Media playing 2.7)
+    "baselinemp4": ["M2"],          # the baseline served in mp4 segments (MSFP Media playing 2.7: MPEG-TS)
     "renditions": ["PB17"],         # audioRenditions true in the answer, none in the playlist (MSFP Media playing 2.3)
     "container": ["T1"],            # a copy with container matroska, no mediaType (MSFP Media video 3.2: skipped by a caller)
     "nocodecs": ["T1"],             # an H.264 stream without codecs (MSFP Media video 3.5: required for the six)
@@ -96,6 +103,25 @@ FAULTS = {
     "nolibraries": ["T13"],         # titles without libraries refused (MSFP Media listing 3: absent, every library)
     "kind": ["T14"],                # kind ignored (MSFP Media listing 3.6)
     "under": ["T15"],               # under ignored (MSFP Media listing 3.6)
+    "busystreams": ["PB10"],        # past the streams, 503 server-busy, not the stream limit (MSFP Media playing 2.2 step 5)
+    "remuxts": ["PB14"],            # a remux to mp4 served in MPEG-TS segments (MSFP Media playing 2.2 step 7)
+    "tsbytes": ["M3"],              # the baseline's .ts segments aren't MPEG-TS (MSFP Media playing 2.7)
+    "noqueue": ["MU2"],             # a play's queue ignored, though its tracks play (MSFP Media music 5.2)
+    "stopticket": ["PB6"],          # the ticket still works after stop (MSFP Media fetching 4.2)
+    "partsfile": ["PB13"],          # the file of a copy of several parts served (MSFP Media playing 2.7)
+    "olddate": ["G1"],              # dates outside the 5 minutes accepted (core 6.4)
+    "nonce500": ["G1"],             # a nonce that isn't base64url of 16 bytes answered 500, not the unsigned 404 (core 6.4)
+    "dupheader": ["G2"],            # a signature header sent twice accepted (core 2.4)
+    "bigbody": ["G10"],             # a body over 64 KiB accepted (core 3)
+    "load500": ["R1"],              # past the rate limit, 500 (core 8.3: a signed 429 or 503)
+}
+# Faults in a run of their own: forcepaired changes the pairing itself
+# (no hello from the server, W4 fails), which would change what every
+# later check sees; flippaused sends paused true in the reports that
+# nopaused leaves it out of, and quietpause sends none.
+ALONE = {
+    "forcepaired": ["W2", "W3"],    # a peer's hello paired moves a pairing still waiting for the operator to paired (core 7.1)
+    "flippaused": ["VW5"],          # as a viewer, paused flipped every 10 s, the viewer doing nothing (MSFP Media playing 3)
 }
 # Faults in a pass of their own: in the choice of copy and audio (MSFP
 # Media playing 2.6), since playing another copy than the one the checks
@@ -108,6 +134,25 @@ CHOICE = {
     "lastcopy": ["PB9"],            # the last copy plays without versionId (MSFP Media playing 2.6: the first)
     "defaultaudio": ["PB7"],        # without audioTrack, not the file's default audio (MSFP Media playing 2.6)
 }
+
+
+def fault_runs(faults):
+    """The faults in runs where no two aim at the same check: a check aimed
+    at two faults of one run could fail from either, and the other would
+    be proven by nothing. As few runs as the most shared check needs, each
+    fault put in the smallest run it fits, so the runs stay even."""
+    share = {}
+    for ids in faults.values():
+        for cid in ids:
+            share[cid] = share.get(cid, 0) + 1
+    runs = [{} for _ in range(max(share.values() or [1]))]
+    for f, ids in faults.items():
+        fits = [r for r in runs if not any(set(ids) & set(x) for x in r.values())]
+        if not fits:
+            runs.append({})
+            fits = runs[-1:]
+        min(fits, key=len)[f] = ids
+    return [r for r in runs if r]
 
 
 def vectors():
@@ -223,10 +268,19 @@ def vectors():
     from msfpconf.groups import GroupFault, join_proof, read_envelope
     gv = load("v0", "groups.json")
     gid = gv["events"][0]["id"]
+    # A member's keys (groups 3.2): its member ID, and the keys its
+    # rotated events move it to (signed by the member itself).
+    member_keys = {}
+    for c in gv["events"]:
+        p = json.loads(c["payload"])
+        member_keys.setdefault(p["member"], {p["member"]})
+        if p["type"] == "rotated" and isinstance(p.get("statement"), dict) and p["signer"] in member_keys[p["member"]]:
+            member_keys[p["member"]].add(p["statement"].get("newKey"))
     for c in gv["events"]:
         try:
             eid, p, _ = read_envelope({"event": c["event"], "signature": c["signature"]}, gid)
-            kept = eid == c["id"] and p["date"] <= gv["now"] + 300
+            kept = (eid == c["id"] and p["date"] <= gv["now"] + 300
+                    and p["signer"] in member_keys.get(p["member"], {p["member"]}))
         except GroupFault:
             kept = False
         expect("groups events", c["name"], not c.get("reason", "").startswith("not kept"), kept)
@@ -324,20 +378,36 @@ def main():
     print("every check passed against the fake server")
     if "--quick" in sys.argv:
         return 0
-    _, n, took, report, _ = end_to_end(verbose, faults=list(FAULTS))
-    status = {r.id: r.status for r in report.results}
-    missed = ["%s (fault %s): %s" % (cid, f, status.get(cid, "not run")) for f, ids in FAULTS.items() for cid in ids
-              if status.get(cid) != "fail"]
-    _, _, _, report2, _ = end_to_end(verbose, faults=list(CHOICE))
-    status2 = {r.id: r.status for r in report2.results}
-    missed += ["%s (fault %s): %s" % (cid, f, status2.get(cid, "not run")) for f, ids in CHOICE.items() for cid in ids
-               if status2.get(cid) != "fail"]
+    if "--faults" in sys.argv[:-1]:     # these faults only, in runs made as below: --faults a,b
+        names = sys.argv[sys.argv.index("--faults") + 1].split(",")
+        unknown = [f for f in names if f not in FAULTS and f not in CHOICE and f not in ALONE]
+        if unknown:
+            print("no such fault: %s" % ", ".join(unknown))
+            return 1
+        runs = (fault_runs({f: FAULTS[f] for f in names if f in FAULTS}) + fault_runs({f: CHOICE[f] for f in names if f in CHOICE})
+                + [{f: ALONE[f]} for f in names if f in ALONE])
+    elif "--faults-alone" in sys.argv:
+        runs = [{f: ids} for d in (FAULTS, CHOICE, ALONE) for f, ids in d.items()]
+    else:
+        runs = fault_runs(FAULTS) + fault_runs(CHOICE) + [{f: ids} for f, ids in ALONE.items()]
+    missed, took = [], 0.0
+    for i, run_faults in enumerate(runs):
+        _, n, s, report, _ = end_to_end(verbose, faults=list(run_faults))
+        took += s
+        status = {r.id: r.status for r in report.results}
+        wrong = ["%s (fault %s): %s" % (cid, f, status.get(cid, "not run")) for f, ids in run_faults.items() for cid in ids
+                 if status.get(cid) != "fail"]
+        print("faults run %d of %d (%s): %s (%.0f s)" % (i + 1, len(runs), ", ".join(run_faults),
+                                                         "%d missed" % len(wrong) if wrong else "every aimed check failed", s),
+              flush=True)
+        missed += wrong
     if missed:
         print("the fake server with deliberate faults: these checks should have failed and didn't:\n" + "\n".join(missed))
         return 1
-    print("with %d deliberate faults in the fake server (in two passes), the %d checks aimed at them all failed "
-          "(%d checks in %.0f s in the first)" % (len(FAULTS) + len(CHOICE), sum(len(v) for v in FAULTS.values())
-                                                   + sum(len(v) for v in CHOICE.values()), n, took))
+    every = [d for d in (FAULTS, CHOICE, ALONE)]
+    print("with %d deliberate faults in the fake server (in %d runs, no two of a run aimed at the same check), the %d "
+          "checks aimed at them all failed (%.0f s in all)" % (sum(len(d) for d in every), len(runs),
+                                                               sum(len(v) for d in every for v in d.values()), took))
     return 0
 
 

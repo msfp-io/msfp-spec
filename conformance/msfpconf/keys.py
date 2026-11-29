@@ -191,8 +191,18 @@ class KeyChecks:
 
         def spaced():
             reps = sorted((t, p) for t, _, p in pb["progress"])
-            close = [(b[0] - a[0], a[0] - pb["opened"]) for a, b in zip(reps, reps[1:])
-                     if b[0] - a[0] < 45 - 2 and a[1] == b[1]]
+            # The run has one pause (and the stop): a report closer than 45
+            # s is allowed at a change of paused, once.
+            flips = 0
+            close = []
+            for a, b in zip(reps, reps[1:]):
+                if b[0] - a[0] >= 45 - 2:
+                    continue
+                if a[1] != b[1]:
+                    flips += 1
+                    if flips <= 1:
+                        continue
+                close.append((b[0] - a[0], a[0] - pb["opened"]))
             if close:
                 gap, since = close[0]
                 raise Fail("%d progress reports less than 45 s apart, the viewer neither pausing nor resuming between "
@@ -243,6 +253,14 @@ class KeyChecks:
                     raise Fail("no limit at all: " + summary)
                 raise Skip("no limit reached, which this burst can't tell from no limit: %s. Raise --load-count, or run "
                            "nearer the server" % summary)
+            # Only an unsigned 404 (core 6.4), 429 or 503 is a refusal by
+            # network address; a 500, a signed answer other than the limits'
+            # or another unsigned status is no limit, it's a fault.
+            wrong = [a for a in other if a.signed or a.status not in (404, 429, 503)]
+            if wrong:
+                raise Fail("answers that are neither a pass nor a limit's refusal under load (%s; core 8.3: a signed "
+                           "429 or 503, or an unsigned refusal by network address): %s" % (
+                               sorted({("signed " if a.signed else "unsigned ") + str(a.status) for a in wrong}), summary))
             if not limited:
                 return (PASS, summary + " (only unsigned refusals: a limit by network address, allowed)")
             self.retry_after = max((a.json.get("retryAfter") or 0) for a in limited)
@@ -562,6 +580,8 @@ class KeyChecks:
         self.check("AD2", "core 13.2", "moving back: confirmed again (which shows the first move was stored)", back)
 
         def unserved():
+            if not moved:
+                raise Skip("the server confirmed no move (AD1), so a kept old address can't be told from no move at all")
             t = time.time()
             self.signed(self.announce(a3), 200)
             time.sleep(10)
@@ -579,6 +599,9 @@ class KeyChecks:
             h, port = split_hostport(host_of(a1), 443)
             if h in ("127.0.0.1", "::1", "localhost"):
                 raise Skip("this suite's own address is loopback")
+            if not self.target_is_local():
+                raise Skip("the server isn't on this suite's machine (its address resolves to none of this machine's), so "
+                           "a call to loopback couldn't reach this suite: nothing to observe (core 3.3)")
             scheme = a1.split("://")[0]
             lp = split_hostport(self.a.listen, 8000)[1]
             hosts = ["%s://127.0.0.1:%d" % (scheme, lp), "%s://[::1]:%d" % (scheme, lp), "%s://localhost:%d" % (scheme, lp)]
@@ -593,8 +616,7 @@ class KeyChecks:
             if reached:
                 raise Fail("the server connected to %s for this peer (core 3.3: loopback is refused by default; an "
                            "operator may allow it)" % reached[0]["host"])
-            return (PASS, "no call reached a loopback address (this can only fail when the suite runs on the server's own "
-                          "machine or network namespace)")
+            return "no call reached a loopback address of this machine, which the server shares"
         self.check("X1", "core 3.3", "addresses that point at loopback (127.0.0.1, [::1], localhost) aren't connected to",
                    loopback)
         self.note_unclear("core 3.3", "refused destinations can be seen from outside only when the suite shares the server's "

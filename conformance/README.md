@@ -201,7 +201,7 @@ its own test server this way.
 |--------|--------------|
 | `--code2 CODE` | P11: a second live code from the known key gets the signed `409` with no body; then UP1 to UP4: a second pairing, as a server that can't be called (`inbound: false`, an address `https://msfp-<26>.invalid`), accepted by the operator, ended with `hello` `ended` |
 | `--group-code CODE` | GR1 to GR17 and GM1 to GM8: a code of a group the server's operator made, of the same server as `--code`, with 2 uses or more (GR7 needs one left). The suite, already paired, joins through `group-join`; the operator accepts; then the list, `group-sync`, `group-push`, the mail and `group-pair` (GM), and leaving are checked |
-| `--load` | R1 and R2: a burst of `--load-count` (1,000) calls over 32 connections, expecting a signed `429` `rate-limited` (or `503` `server-busy`) with `retryAfter`, then calls passing again. A burst that meets no limit is a SKIP unless it was big and fast (1,000 calls at 300 a second or more) |
+| `--load` | R1 and R2: a burst of `--load-count` (1,000) calls over 32 connections, expecting a signed `429` `rate-limited` (or `503` `server-busy`) with `retryAfter`, then calls passing again. Unsigned `404`, `429` and `503` are a limit by network address, allowed; any other answer (a `500`, a signed answer that isn't a limit's) fails R1. A burst that meets no limit is a SKIP unless it was big and fast (1,000 calls at 300 a second or more) |
 | `--watch-local SECONDS` | T12: the operator stops sharing `local` titles with the suite, then shares them again; each time the titles follow, with a whole reading (catalog 5) |
 | `--end` | E1 and E2: ends the pairing with `hello` `ended`. Without it, the pairing stays: remove the peer on the server afterwards |
 | `--skip IDS` | skips checks by ID or prefix: `--skip AD,X1,U` |
@@ -212,7 +212,10 @@ its own test server this way.
 | `--json FILE` | the results as JSON |
 | `-v` | the whole detail of passing checks too |
 
-The exit status is 1 when a check failed.
+The exit status is 1 when a check failed. It is 3 when no check failed
+but every check of what the server shares (L, T, I, PB, M, F, PV, MU)
+was skipped, with a warning: a paired run that checked none of that
+isn't a pass. 0 otherwise.
 
 ## What it checks
 
@@ -224,29 +227,29 @@ The run goes in this order; the counts are the checks in each group.
 | D | 1 | core 11 | the discovery document: none, answered like a missing path (`404`, or whatever such a path gets), or a valid document whose `base` the suite then uses |
 | S | 4 | core 6.4, 3, 14 | strangers: the unsigned `404` on every call, like a missing path |
 | P | 11 | core 9.1, 2.1, 5.2, 6.5, 12.5 | `pair`: wrong proofs, forged and small-order keys, stale dates, bad addresses, bad members (`inbound`, `null`, wrong types), the pairing itself, the next key commitment, replay, the used code, the signed `409` |
-| W | 4 | core 7.1, 7.3 | waiting: `hello` `waiting`, no forcing `paired`, a signed `404` on `libraries`, the server's `hello` on acceptance |
-| H | 6 | core 9.2, 10, 3.2 | `hello`: its members, versions and parts (core 0; catalog, playback, media, video), its address, the pin of the certificate served, calls that need *trusted* or *named*, removing and naming pins |
+| W | 4 | core 7.1, 7.3 | waiting: `hello` `waiting`, no forcing `paired`, a signed `404` on `libraries`, the server's `hello` on acceptance. W2 and W3 fail when the server answers `paired` before its own `hello` reached the suite (the operator's acceptance sends it): the peer forced it; they skip only when that `hello` came first |
+| H | 6 | core 9.2, 10, 3.2 | `hello`: its members, versions and parts (core 0; catalog, playback, media, video), its address, the pin of the certificate served, calls that need *trusted* or *named* (H5: `libraries` answered a signed `200` through that check), removing and naming pins |
 | V | 7 | core 10.2 to 10.4, catalog 5 | versions: bad `core` and `parts` refused, odd entries ignored, a part that is off answered `404` `not-supported` (`playback`, `catalog`, `media` as a dependency), no `limits` and no video titles when their parts are off, no common core (every call but `hello` gets the signed `404` `not-supported`) |
 | J | 2 | core 2.3 | I-JSON and types: twice-named members, surrogates, noncharacters, bad UTF-8, a byte order mark, `null`, wrong types refused; white space and unknown members accepted |
-| G | 10 | core 2.2, 2.4, 3, 6.2, 6.4 | signatures: dates, nonces, keys and signatures outside their one form, another host, path or key, duplicate headers, a query, percent-encoding, the media type, `Sec-Fetch-Site`, content codings, a body over 64 KiB |
-| N | 3 | core 6.5, 6.3 | replay, a nonce used again, the answer bound to the nonce and the media type |
+| G | 10 | core 2.2, 2.4, 3, 6.2, 6.4 | signatures: dates, nonces, keys and signatures outside their one form, another host, path or key, duplicate headers, a query, percent-encoding, the media type, `Sec-Fetch-Site`, content codings, a body over 64 KiB; each answered exactly the unsigned `404` (a `500` or another unsigned status fails) |
+| N | 3 | core 6.5, 6.3 | replay, a nonce used again, the answer bound to the nonce and the media type (N3: two answers' signatures differ, and the suite's own reader refuses each one's signature moved onto the other or under another media type; a server can't fail it otherwise, since every signed answer is already verified over its own nonce) |
 | L | 5 | MSFP Media listing 2; playback 5; music 5.1 | `libraries`: IDs (no `kind`: a note when sent), `limits` (streams and downloads to 1,000, scans; `scanBytes` left them) and their ranges, opaque and stable IDs, bad bodies |
 | T | 15 | MSFP Media listing 3, 3.1 to 3.6, 4; catalog 5; MSFP Media video 3, 4; MSFP Media music 2, 3 | `titles`: canonical keys of every scheme (`tmdb`, `tvdb`, `mb`, `local`), the kind each names (no `kind` member), libraries, every copy as a caller keeps it (`mediaType`, open tokens, `codecs` required and readable for `h264`, `hevc`, `av1`, `vp9`, `aac`, `dts`, exact values, `fps` as a fraction, H.273 `colour`, `hdr` without `hdr10`, `hlg`, `dv`, `parts` as a count, `endMs`, `previewLayout` in its bounds, at most 16 copies), extras (themes among them) and `local` descriptions, `with`, `ids` (only on episodes and `tvdb` titles; music's on `mb` titles), music's descriptions (`mediaType`, `primaryType`, `secondaryTypes`, a track's dates and genres); order, paging, pages within 5,000 titles and 3 MiB with `next` whenever titles remain; `since` and `seq`, bad requests, the first library, changes adding up; extras only with their title; (`--watch-local`) `local` titles following the owner's switch (catalog 5); `titles` without `libraries` (every library the suite may see), with `kind` (that kind alone; a token that is no kind, none) and with `under` (the titles directly under that key, by MSFP Media listing 3.6's table; always the whole list), malformed filters a signed `404`. Members proposal 17 dropped are noted, not failed (a caller ignores them) |
 | I | 3 | MSFP Media listing 4.4; MSFP Media fetching 1, 3.4, 4.2 | the `image` call: `{"ticket"}`, no URL; a `local` title's image at `<stream root><ticket>/image` (a JPEG or PNG within 1 MiB and 4,096 pixels), that ticket opening nothing else, HEAD `405`, its refusals (`400`, `404`) |
 | PB | 27 | MSFP Media playing 2 to 6; MSFP Media base 3, 4; MSFP Media video 5; MSFP Media fetching 1; playback 2, 5 to 8 | `play`: the `400`s of MSFP Media's `vectors/v0/playing.json` and of this repository's `vectors/v0/playback.json` (members, `purpose`, `delivery`, `mediaType`, `transcode`, `replaces`, values that aren't tokens or media types, and `capabilities`, which MSFP refuses whatever it holds, and the scan's forms), keys not offered (`404`), a title no longer held (`404` `gone`, should, after T9), the answer as a viewer's server keeps it (an opaque playback ID and ticket of 128 bits, no URLs, its `etag`, `versionId` and `audioTrack` the catalog's, `subtitles` in video 5.4's forms for the formats it lists, `fontCount`, `progressSeconds` from 45 to 120 when sent), no `delivery` (the baseline: HLS, left as it is only when within H.264 High 4.1 8-bit SDR BT.709 and AAC-LC stereo 48 kHz); `progress` and `stop` with `at` and their bounds (`paused` a boolean in `progress`, `400` otherwise); the choice (only the normative minimum: a copy or audio track named wins; without one, the first copy and the file's default audio); the streams limit and the race for the last stream; `replaces` (the old playback ends with the new one's `200`, the two counted as one stream; one naming no live playback ignored); `delivery` `file`, `remux` (`video/mp4`), `transcode` (or `409` `delivery-refused` or `target-refused`), a transcode's video `copy` (the playlist's `CODECS` the copy's own) and `range` (`sdr` without `VIDEO-RANGE` PQ or HLG, `keep` made or refused), `burnSubtitle` with video `copy` refused (`target-refused`), a copy of several parts refused as `file` (`delivery-refused`), a restart on the same `etag` and bytes, the answer's `audioRenditions` matching the playlist; downloads (`409` when off, beside the streams, within `downloads`, the speed cap, late reports with `at`); scans (`409` when off, no stream used, `scanBytes` in the answer, reads cut at it, then `416`, the ticket opening the file only); unknown tokens and media types naming what to serve refused with `409`: `delivery-refused` for a `delivery`, `target-refused` for a remux's `mediaType`, a transcode codec or `range`; an unknown member ignored |
-| M | 12 | MSFP Media fetching 1 to 4.2; MSFP Media playing 2.7; MSFP Media video 5.5, 6; media 2 | the media of the first `play`, at the URLs the suite builds from the ticket: the HLS subset, playlists complete from the first fetch and the same on every fetch, the baseline's in MPEG-TS segments (no `#EXT-X-MAP`), renditions' names, segments, ranges (`206` and `416`), refusals (a query, browser headers, an unknown ticket), `405` for HEAD and other methods, WebVTT parts and whole tracks in their rebuilt form, ASS parts and whole tracks, picture parts, fonts 0 to `fontCount` − 1, a preview sheet under the playback's ticket by the catalog's `previewLayout`, and `404` for the names past the answer's counts (a font at `fontCount`, the sheet at the sheet count, a track not served apart in that form, a queue entry not asked) |
-| F | 4 | MSFP Media fetching 2, 3.2 | the file of a `delivery` `file`: `200` with the catalog's exact size, `ETag` and `Accept-Ranges`; ranges with `Content-Range` against the exact size, `416` with `bytes */<size>`; stable bytes; HEAD `405`, conditional headers ignored |
+| M | 12 | MSFP Media fetching 1 to 4.2; MSFP Media playing 2.7; MSFP Media video 5.5, 6; media 2 | the media of the first `play`, at the URLs the suite builds from the ticket: the HLS subset, playlists complete from the first fetch and the same on every fetch, the baseline's in MPEG-TS segments (no `#EXT-X-MAP`, and its first segment's bytes MPEG-TS packets: `0x47` every 188 bytes), renditions' names, segments, ranges (`206` and `416`), refusals (a query, browser headers, an unknown ticket), `405` for HEAD and other methods, WebVTT parts and whole tracks in their rebuilt form, ASS parts and whole tracks, picture parts, fonts 0 to `fontCount` − 1, a preview sheet under the playback's ticket by the catalog's `previewLayout`, and `404` for the names past the answer's counts (a font at `fontCount`, the sheet at the sheet count, a track not served apart in that form, a queue entry not asked) |
+| F | 4 | MSFP Media fetching 2, 3.2 | the file of a `delivery` `file`: `200` with the catalog's exact size, `ETag` and `Accept-Ranges` (a file over 64 MiB: its headers and first 64 KiB, the connection then closed); ranges with `Content-Range` against the exact size, `416` with `bytes */<size>`; stable bytes, compared over what each `206`'s `Content-Range` says it served (a non-empty overlap required; `bytes=-16` must be a `206` of the last bytes); HEAD `405`, conditional headers ignored |
 | PV | 3 | MSFP Media video 5.5, 5.6; MSFP Media fetching 4.2 | `previews`: `{"ticket", "etag"}` for a copy with a `previewLayout`, no URL, the catalog's `etag`; its sheets by the catalog's layout under that ticket, `404` past the count; the ticket opening only its sheets; its refusals (`404` for a copy without `previewLayout`) |
-| MU | 4 | MSFP Media music 5, 5.2, 6 | (music on, tracks offered) a track's play, audio only; a queue of entries (one naming its own copy), no URLs, their streams at `<stream root><ticket>/queue/<n>/`, `404` past the queue; malformed queues (`400`); lyrics and their refusals |
+| MU | 4 | MSFP Media music 5, 5.2, 6 | (music on, tracks offered) a track's play, audio only; a queue of entries (one naming its own copy), no URLs, their streams at `<stream root><ticket>/queue/<n>/`, `404` past the queue, and no queued track left out that plays on its own; malformed queues (`400`); lyrics and their refusals |
 | Q | 4 | MSFP Media listing 2, 3; core 6.4; video 5.5 | the server as a reader of the suite's catalog: its calls well signed, its `titles` requests, following `next`; no `previews` call nor sheet fetched while it reads (the suite's copies carry a `previewLayout`) |
-| VW | 5 | MSFP Media playing 2 to 5; playback 2 to 4; core 6.4 | (`--watch-pause`) the server as a viewer of the suite's films: its `play` well signed and formed (no capability list, a `replaces` of a playback ID's form), the playback kept while paused (within the idle limit, twice the answer's `progressSeconds`), the pause reported at once with `paused` `true` (a `progress` within 60 s), `stop` at the end, reports no more often than every 45 s but at a pause or a resume |
-| R | 2 | core 8.3 | (`--load`) a signed `429` or `503` with `retryAfter`, then calls passing again |
+| VW | 5 | MSFP Media playing 2 to 5; playback 2 to 4; core 6.4 | (`--watch-pause`) the server as a viewer of the suite's films: its `play` well signed and formed (no capability list, a `replaces` of a playback ID's form), the playback kept while paused (within the idle limit, twice the answer's `progressSeconds`), the pause reported at once with `paused` `true` (a `progress` within 60 s), `stop` at the end, reports no more often than every 45 s but at one change of `paused` (the run pauses once: further flips closer than 45 s fail VW5) |
+| R | 2 | core 8.3 | (`--load`) a signed `429` or `503` with `retryAfter`, then calls passing again; a `500` or another answer under load fails R1 |
 | GR | 17 | groups 2, 3, 6 to 8 | (`--group-code`) groups: the group code; `group-sync` from a non-member and about an unknown group (a `404`, plain or signed: see the notes); `group-join` with a wrong proof, an unknown code (signed `404`s), the code (`200` `{}`), again (`409`); accepted, the list pushed (`founded`, the suite's `joined`, every envelope well signed); `group-sync` (every event, `seq` order, `have`; nothing more with a full `have`); the suite's `profile` and an unknown type kept; a forged signature, a date 10 minutes ahead, another group's event and a payload over 4,096 bytes not kept; `left`, then a `404` (GR17 runs after GM) |
 | GM | 8 | groups 4, 5, 8.3 | (`--group-code`) the mail: named admin, the suite signs `joined` for a second identity N of its own that can't be called, and N its `profile`; N's request, sealed with HPKE to the server's `encryptionKey`, no name, kept; accepted, the server's answer, signed, sealed to N, opened, with its address and no name; N's `group-pair` with it (signed `200`, no name), the same again (`409`), N's `hello`; a mail with a forged signature and an expired one not kept |
 | UP | 4 | core 7.5, 9.1, 7.4 | (`--code2`) a pairing as a server that can't be called |
 | K | 11 | core 9.3, 9.4, 12 | the suite's own key: a rotation not matching the commitment (`409`), bad `rotate` and `revoke` bodies (`400`), revocation and suspension (only `rotate` and `revoke` answered), a rotation to the committed key lifting it, a statement with `-`, the previous key heard for 10 minutes, a repeated rotation, `202` `pending` without a commitment, the operator's confirmation |
-| AD | 3 | core 13.2 | address changes: a new address the suite serves, confirmed by a `hello` there before any other call; moving back; an address nothing serves, the old one staying |
-| X | 1 | core 3.3 | refused destinations: loopback addresses announced as the suite's are never connected to |
+| AD | 3 | core 13.2 | address changes: a new address the suite serves, confirmed by a `hello` there before any other call; moving back; an address nothing serves, the old one staying (AD3 skips when AD1 saw no move confirmed) |
+| X | 1 | core 3.3 | refused destinations: loopback addresses announced as the suite's are never connected to. X1 runs only when the server is on the suite's machine (its address resolves to one this machine can bind), the only case where such a call could be seen; it skips otherwise |
 | O | 4 | core 9.3, 12.3, 12.4, 12.6, 12.7 | the server's own key: a pushed `rotate` signed with the old key and matching its commitment, then signing with the new key only; a rotation and a revocation pulled in `hello` answers by a server that can't be called |
 | U | 7 | core 5.2, 7.5, 9.2, 13.2 | the suite as a server that can't be called: `inbound: false` only with an address `https://msfp-<26>.invalid` (the forms of `vectors/v0/strict.json`), stored at once, `knownKey` and `rotation` type-checked, its own calls still answered, no connection to it at all, and `inbound` back to `true` confirmed by a `hello` first |
 | E | 2 | core 7.4 | (`--end`) `hello` `ended`, then the unsigned `404` |
@@ -352,8 +355,10 @@ unclear or couldn't test from outside.
 ## Its self-test
 
 ```sh
-python3 conformance/selftest.py           # about 20 minutes
-python3 conformance/selftest.py --quick   # without the fault pass
+python3 conformance/selftest.py                 # about 70 minutes: a clean run and 8 runs with faults, 8 minutes each
+python3 conformance/selftest.py --quick         # without the fault runs (about 8 minutes)
+python3 conformance/selftest.py --faults-alone  # every fault in a run of its own (about 8 hours)
+python3 conformance/selftest.py --faults with,range  # these faults only, grouped as the fault pass groups them
 ```
 
 It checks the suite's readers against the cases of `vectors/v0/` (keys,
@@ -370,39 +375,66 @@ the source's decisions of playing.json, requests to reports, are the
 fake's and the live checks'; listing.json's `titleRequests`, the
 source's reading of a `titles` request, is checked against the code the
 fake answers with), as msfp-media's `conformance/selftest.py` checks
-them alone. Then it runs the whole suite, over HTTPS both ways, against an
+them alone. A group event is read as kept only when signed by one of
+its member's keys (its member ID, or one a kept `rotated` moved it to,
+groups 3.2). Then it runs the whole suite, over HTTPS both ways, against an
 in-process fake version 0 server (`msfpconf/fake.py`, built from the
 specification and the vectors, with the self-test as its operator):
-every check must pass. Then it runs again with deliberate faults in the
-fake (replays accepted, `null` accepted, wrong changes, a bad `with`, no
-stream limit, a query served, several ranges served, WebVTT not
-rebuilt, `progress` answered for a playback that isn't live, loopback
-connected to, the old key kept after a rotation, no `progress` while its
-viewer pauses, a `stop` with a negative position, a group event and a
-mail with a forged signature kept, a title summary video 0 removed, a
-download's `etag` other than the catalog's, `HEAD` answered `404`, a
-growing playlist, a scan read past its answer's `scanBytes`, scans cut
-at the floor and not at that `scanBytes`, an unknown `delivery` or
-`range` refused with `400`, a remux to `video/matroska` served, the file
-served without `delivery`, a copy outside the baseline left unchanged
-without `delivery`, a copy above the cap left unchanged without
-`delivery`, the baseline served in `mp4` segments, `audioRenditions` `true` with none made, a copy with
-`container` and no `mediaType`, an H.264 stream without `codecs`, a URL
-in play's answer, a font served past `fontCount`, the last copy played
-without `versionId`, another audio than the file's default without
-`audioTrack`, `burnSubtitle` with video `copy` served, every copy's
-previews fetched while reading a catalog, a name in the mail and in
-`group-pair`, a target refused with `delivery-refused`, a capability
-list ignored, a `paused` that isn't a boolean accepted, `replaces`
-ignored, `progressSeconds` 30, a title no longer held answered
-`not-found`, `titles` without `libraries` refused, `kind` and `under`
-ignored), and the checks aimed at each fault must fail; the two faults
-of choice (the last copy, another audio) and the two of a viewer's
-reports (every 10 seconds while paused, a pause without `paused`) run in
-a pass of their own, since playing another copy would hide the first
-pass's faults, and the first pass's silent viewer would hide the
-reports'. The fake
-founds a group and makes its code, for the group checks.
+every check must pass.
+
+Then it runs again with deliberate faults in the fake, and the checks
+aimed at each fault must fail. The faults (`FAULTS`, `CHOICE` and
+`ALONE` in `selftest.py`, each with its section) are:
+
+- **core**: replays accepted, `null` accepted, loopback connected to,
+  the old key kept after a rotation, dates outside the 5 minutes
+  accepted, a nonce that isn't base64url answered `500`, a signature
+  header sent twice accepted, a body over 64 KiB accepted, `500` past
+  the rate limit, a peer's `hello` `paired` moving a waiting pairing to
+  `paired` (W2, W3);
+- **listing**: wrong changes, a bad `with`, a title summary video 0
+  removed, a copy with `container` and no `mediaType`, an H.264 stream
+  without `codecs`, `titles` without `libraries` refused, `kind` and
+  `under` ignored;
+- **playing**: no stream limit, `503` `server-busy` past the streams
+  instead of the stream limit (PB10), `progress` answered for a
+  playback that isn't live, a download's `etag` other than the
+  catalog's, an unknown `delivery` or `range` refused with `400`, a
+  remux to `video/matroska` served, a remux to `mp4` served in MPEG-TS
+  segments (PB14), the file of a copy of several parts served (PB13),
+  the ticket still working after `stop` (PB6), the file served without
+  `delivery`, a copy outside the baseline or above the cap left
+  unchanged without `delivery`, `audioRenditions` `true` with none
+  made, a URL in play's answer, `burnSubtitle` with video `copy`
+  served, a target refused with `delivery-refused`, a capability list
+  ignored, a `paused` that isn't a boolean accepted, `replaces`
+  ignored, `progressSeconds` 30, a title no longer held answered
+  `not-found`, the queue of a play ignored (MU2), the last copy played
+  without `versionId`, another audio than the file's default without
+  `audioTrack`;
+- **media**: a query served, several ranges served, WebVTT not rebuilt,
+  `HEAD` answered `404`, a growing playlist, the baseline served in
+  `mp4` segments, the baseline's `.ts` segments not MPEG-TS (M3), a font
+  served past `fontCount`, a scan read past its answer's `scanBytes`,
+  scans cut at the floor and not at that `scanBytes`;
+- **viewer and groups**: no `progress` while its viewer pauses, a
+  `stop` with a negative position, reports every 10 seconds while
+  paused, a pause without `paused`, `paused` flipped every 10 seconds
+  with the viewer doing nothing (VW5), every copy's previews fetched
+  while reading a catalog, a group event and a mail with a forged
+  signature kept, a name in the mail and in `group-pair`.
+
+No fault hides another behind one check: the faults run in groups where
+no two aim at the same check (`fault_runs`: as few runs as the most
+shared check needs, the runs kept even), the faults of choice and of a
+viewer's reports (`CHOICE`, since playing another copy or a silent
+viewer would change what the other runs see) in groups of their own,
+and `forcepaired` and `flippaused` (`ALONE`: the first changes the
+pairing itself, the second would put `paused` back in the reports
+`nopaused` leaves it out of) each alone.
+Each run prints its faults and whether every aimed check failed.
+`--faults-alone` runs each fault in a run of its own. The fake founds a
+group and makes its code, for the group checks.
 
 ## License
 
