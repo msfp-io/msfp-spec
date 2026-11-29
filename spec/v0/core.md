@@ -842,7 +842,11 @@ The answering server signs, with the key it uses toward that peer
 
 - every `200` and `202` answer;
 - every refusal (any other status) to a request that passed section 6.4
-  from a key it hears as a peer's;
+  from a key it hears as a peer's, on every part's calls: a part's `404`
+  to a peer (a call about a group the receiver isn't in, or that it
+  doesn't hear the caller for, say) is the signed `404` `not-found`,
+  never the unsigned one of section 6.4, so that the caller reads it as
+  a refusal and not as "unreachable";
 - the `404` to a forgotten or suspended key.
 
 It doesn't sign refusals to strangers: requests that failed section 6.4,
@@ -888,9 +892,11 @@ Server A's operator makes the code. Server B's operator pastes it.
    checks the proof against the stored secret, the request's `MSFP-Key`
    and the `address` field. A refuses the request when the key is already
    a peer of A's (`409`). Otherwise A, in one transaction, deletes the
-   code, takes B's key off its forgotten list if it is there (section
-   7.4), and stores B: B's public key, B's address, B's cleaned name and
-   B's commitment, in state `ours` (waiting for A's operator). A answers
+   code and stores B: B's public key, B's address, B's cleaned name and
+   B's commitment, in state `ours` (waiting for A's operator). B's key
+   stays on A's forgotten list if it is there, blocked or not (section
+   7.4): redeeming a code lifts nothing on A's side, only A's operator's
+   acceptance at step 6 does. A answers
    `200`, signed, with A's name and A's next key commitment.
 5. **B stores A.** B checks the answer's signature against the key in the
    code. Only then B stores A: the code's key, the code's address, A's
@@ -898,7 +904,9 @@ Server A's operator makes the code. Server B's operator pastes it.
    operator). B takes A's key off its own forgotten list if it is there:
    redeeming a code is consent to pair again.
 6. **A's operator accepts.** A's operator compares B's fingerprint with
-   B's operator, then accepts. A moves B to `paired`, and sends B a signed
+   B's operator, then accepts. A takes B's key off its forgotten list if
+   it is there, a block included (section 7.4), moves B to `paired`, and
+   sends B a signed
    `hello` with state `paired`, its versions and its pins (section 9.2).
    B, which was waiting, moves A to `paired`, and answers with its own
    versions and pins. Both now know which parts they share (section 10).
@@ -986,13 +994,15 @@ From then on, the ender answers that key's valid requests with a signed
 on a signed `404` to `hello`, marks the ender `gone`. A pairing that ended
 starts again with a new code, or through a group both servers are in
 ([groups section 4.2](groups.md#42-making-the-link)): either takes the
-keys off the forgotten list (section 7.1, step 5).
+keys off the forgotten list, each side when its own operator consents
+(section 7.1, steps 5 and 6).
 
 **Blocking** is an ending that also marks the keys it records as
 blocked. The forgotten list then does one more thing for those keys: a
 blocked server is kept away from every group (groups section 7), its
-requests dropped and its `group-pair` refused, until a code from this
-server takes it off the list. An ending that isn't a block keeps the
+requests dropped and its `group-pair` refused, until this server's
+operator accepts it again (section 7.1, step 6, after it redeemed a code
+of this server's): redeeming the code alone lifts no block. An ending that isn't a block keeps the
 server away from nothing: its keys are recorded only so that its calls
 get the signed `404` above.
 
@@ -1204,6 +1214,8 @@ here is MSFP's, and never one of the language's.
 | 404 | `not-supported` | `Not supported` | a call of a part that is off; every call but `hello` when no core is common | final until a newer `hello` | the receiver doesn't speak that part, or no core, with the caller (sections 10.3, 10.4) | makes no more calls of that part (or none but `hello`) until a newer `hello` |
 | 409 | (no body) | | `pair` | final | the caller's key is already a peer of the maker (section 9.1) | tells its operator |
 | 409 | `rotation-refused` | `Rotation refused` | `rotate` | final | the new key isn't accepted (section 9.3) | as section 12.4 says |
+| 409 | `already-used` | `Already used` | `group-pair` | final | the request or answer `answers` names was already used ([groups section 8.3](groups.md#83-group-pair)) | drops that request or answer; a new request makes a new one |
+| 409 | `join-refused` | `Can't join` | `group-join` | final | the caller is already a member linked with the receiver through that group, a member that can't be called, banned from it, or already waiting to join it ([groups section 8.4](groups.md#84-group-join)) | tells its operator; doesn't use the code again |
 | 409 | `stream-limit-reached` | `Too many streams on this account` | `play` | temporary | the limits of the `play`'s purpose are all in use or reached, or the limit is 0: streams for watching, downloads at once or in a day for a download, scans in a day for a scan ([playback section 5](playback.md#5-limits)) | tells the viewer "busy now" |
 | 429 | `rate-limited` | `Too many requests` | every call | temporary | this peer is over its own limit (section 8.3) | waits, as section 8.3 says |
 
@@ -1214,8 +1226,10 @@ this pairing's.
 
 `404` `not-found` means, on every call: "I don't hear you", "I don't know
 you", "not paired yet", "there's no such code", or "there's no such title
-for you". Signed or not tells them apart (section 6.6). A bad body on `pair`, `hello`, `libraries` and `titles` gets a
-signed `404` too.
+for you". Signed or not tells them apart (section 6.6). A bad body on `hello`, `libraries` and `titles` gets a
+signed `404` too, and so does one on `pair` from a key that is already a
+peer; a bad body on `pair` from a stranger gets the plain `404` of section
+6.6, unsigned (section 9.1).
 
 ### 8.3 Limits and overload
 
@@ -2436,7 +2450,8 @@ Points 43, 45, 46 and 47 read so.
 
 12. **The transition for `http` pairings** (proposal 7, open point 1):
     its length, and whether the cut-off is a version or a date.
-    **Settled:** one release (section 16.5).
+    **Settled:** one release (in the former section 16.5, removed with
+    the test draft).
     **Moot since the test draft was dropped (2026-11-17)**: there are no
     `http` pairings to move.
 13. **Making a self-signed certificate** (proposal 7, open point 2).
@@ -2527,7 +2542,7 @@ made optional parts on 2026-11-17, [proposal 11](../../proposals/0011-music.md))
     `catalog`, `playback` or `media` is at the test draft's version
     (section 10.1). Between servers whose parts are at the test draft's
     version, films and series are shared as the test draft says, without
-    `video` (section 16.6).
+    `video` (in the former section 16.6, removed with the test draft).
 28. The examples of sections 9.2, 11 and 17.1 list `video`; the example
     of section 10.2 lists `music` too. B's answer in section 17.1 is
     unchanged: it lists `catalog` only, so B shares no titles with A.

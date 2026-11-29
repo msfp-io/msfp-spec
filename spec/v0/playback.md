@@ -38,8 +38,8 @@ specifications.
 4. [stop](#4-stop)
 5. [Limits](#5-limits)
 6. [What the owning server enforces](#6-what-the-owning-server-enforces)
-   1. [Limits at once](#62-limits-at-once)
-   2. [How a playback ends](#63-how-a-playback-ends)
+   2. [Limits at once](#62-limits-at-once)
+   3. [How a playback ends](#63-how-a-playback-ends)
 7. [Downloads](#7-downloads)
 8. [Scan access](#8-scan-access)
 9. [Security considerations](#9-security-considerations)
@@ -377,7 +377,7 @@ Choices of the review round of 2026-11-16, confirmed on 2026-11-17:
    request with proposal 17.)
 3. ~~**No member to forbid transcoding**~~ Superseded by proposal 16:
    `delivery` `file` or `remux` forbids a transcode (section 2.6).
-4. **The three states** of section 6.1, where started and active differ
+4. **The three states** of section 6.1 (now playing section 5), where started and active differ
    only in use. A server that needs no difference may keep one live state.
 5. **Ending at once** when a pairing ends or a library is no longer
    offered (section 6.3): required as "the next media request fails";
@@ -435,7 +435,7 @@ remux to an `mp2t` or `mp4` media type, `copy` and `range` in a
 transcode, `audioRenditions` in the answer, the copy and tracks chosen
 by the viewer's server, answers without URLs (the ticket), opaque
 playback IDs, no default bitrate ceiling, limits up to 1,000, no
-`paused`, and `scanBytes` in the scan's answer. Choices this draft made
+`paused` (since back in `progress`, item 26), and `scanBytes` in the scan's answer. Choices this draft made
 where it was silent, to be confirmed:
 
 19. **`purpose` stays closed**: one not of its list is `400`; an unknown
@@ -458,8 +458,12 @@ Settled while msfp-go was written (2026-11-22), as the text reads:
     not at step 1 (section 2.2).
 25. **Empty strings**: an empty `audioTrack` is malformed (`400`, step 4); an empty `title` in `progress` or `stop`
     is a title that is neither the request's nor of its queue (`400`).
-26. ~~**`paused` on a `stop`**~~ Superseded: `paused` left `progress`
-    with proposal 17, and is an unknown member everywhere.
+26. ~~**`paused` on a `stop`**~~ Superseded twice: `paused` left
+    `progress` with proposal 17, then came back to `progress` by the
+    owner's decision (MSFP Media
+    [playing section 3](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/playing.md#3-progress)
+    and its open question 3): a boolean in `progress`, refused in another
+    form; on `stop` it is still an unknown member.
 27. ~~**An answer track's `channels`**~~ Superseded: the answer carries
     no tracks.
 

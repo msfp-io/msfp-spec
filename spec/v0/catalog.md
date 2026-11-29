@@ -79,8 +79,9 @@ What the caller keeps of them:
   them, and may clean further. A top-level `name` that isn't a string
   fails the answer (the caller treats the peer as unreachable and keeps
   what it had).
-- a `limits` that isn't an object, or whose members aren't integers, is
-  ignored, as are limits out of range.
+- a `limits` that isn't an object is ignored; a member of it that isn't
+  an integer, or is out of its range, is ignored alone, the others kept
+  ([playback section 5](playback.md#5-limits)).
 
 Refusals: signed `404` when the caller isn't `paired`; signed `404`
 `not-supported` when `catalog` is off; the rest as listing section 2.2
