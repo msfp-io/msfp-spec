@@ -91,7 +91,10 @@ server for the individual relation (core section 7.7), and its panel says
 the server couldn't be added to the group. A group code
 made by an admin stops working when the admin loses its role or is
 banned; one made by any member, when the group is dissolved or its maker
-leaves it.
+leaves it. The maker checks this each time the code is used, on its own
+copy of the list: `pair` (core section 9.1) and `group-join` (section
+8.4) refuse it with their `404` once the maker no longer holds the right
+to invite, as for a code that doesn't exist.
 
 The newcomer is then paired with its inviter, a link whose one relation
 is the group (neither side wants the individual relation, core section
@@ -168,6 +171,27 @@ A member keeps an event, and passes it on, when:
    An event signed with a key whose `rotated` event hasn't arrived yet
    isn't kept either; it comes again with a later sync (section 6).
 
+**Caps on what is kept.** So that no member can make every copy grow
+without bound, a member doesn't keep an event, nor pass it on, when with
+it:
+
+- its member would have more than 100 events dated in one UTC day, or
+  more than 10 `profile` events dated in one UTC day (only the latest is
+  in force, section 3.3, so more are never needed), or more than 10,000
+  events in all;
+- its member would have more than 100 events kept and not ready (section
+  3.5), or the group more than 1,000;
+- the group would have more than 100,000 events.
+
+The caps count the events already kept first, then those of the same
+`group-push` or `group-sync` answer by member ID, then `seq`; an event
+item 4 doesn't keep counts for nobody. An event
+refused by a cap comes again with a later sync (section 6), and is kept
+once it fits: an event not ready, once what it waits for has arrived. A
+member that follows this part never reaches them; copies may differ in
+the events of one that does. A copy may keep the state it computed, and
+use it while the set of events it kept is the same.
+
 It keeps it whether it counts or not: whether an event counts is the
 state's to say (section 3.5), from all the events kept, whatever order
 they came in. Copies that kept the same events have the same state. An
@@ -190,7 +214,7 @@ so.
 |------|-----------|---------|-------|
 | `founded` | the founder, who becomes owner | `name`, `settings`, `nonce` (16 random bytes, base64url), `ownerSeq` 1 | the first event of the list; its ID is the group's |
 | `profile` | the member itself | `name`, `encryptionKey` (an X25519 public key, base64url of 32 bytes), `nextCommitment` ([core section 12.5](core.md#125-the-next-key-commitment)) | its latest `profile` is in force |
-| `joined` | the owner or an admin: the inviter | `newMember` (the newcomer's key), `name`, `asOf` for an admin | the inviter holds the right (section 3.5); within its daily cap; `newMember` isn't banned, nor a member already |
+| `joined` | the owner or an admin: the inviter | `newMember` (the newcomer's key), `name`, `asOf` for an admin | the inviter holds the right (section 3.5); within its daily cap; `newMember` isn't banned, nor a member already, under any of its keys (its member ID, or a key a counted `rotated` moved it to, section 3.4) |
 | `admin` | the owner | `target`, `on` (boolean), `lastSeq` when `on` is false (the last of the target's events that counts), `ownerSeq` | `target` is a member |
 | `heir` | the owner | `target` (absent: no heir), `ownerSeq` | `target` is a member |
 | `owner` | the owner | `target`, `ownerSeq` | `target` is a member; it is the owner from the next `ownerSeq` |
@@ -248,7 +272,8 @@ doesn't depend on how they arrived:
 3. **Cuts.** A ban, the removal of an admin and a revocation take away
    events of their target after their `lastSeq` whenever they are
    replayed: the replay starts again with the cuts its counted events made
-   applied from the start, until they no longer change.
+   applied from the start, until they no longer change. A ban that a
+   counted `unbanned` lifts makes no cut.
 
 By these rules, two owner events with the same `ownerSeq`: the first
 replayed counts, the other doesn't. The rules:
@@ -276,7 +301,15 @@ replayed counts, the other doesn't. The rules:
   extra ones (latest `date`, then highest ID) don't count.
 - **A ban** takes a member out: its events after the ban's `lastSeq`
   don't count, it is no longer a member, and a `joined` naming it doesn't
-  count until an `unbanned` lifts the ban.
+  count until an `unbanned` lifts the ban. The `unbanned` lifts the ban's
+  cut with it (item 3): once a new `joined` names the member again, its
+  events after the ban's `lastSeq` count as any member's do.
+- **Dates follow seqs.** An event dated earlier than its member's event
+  replayed at `seq` − 1 doesn't count, and is refused as soon as it is
+  ready (it takes its `seq` all the same). A member dates each event no
+  earlier than its previous one, whatever its clock says. So an inviter
+  can't date `joined` events on days before its last event: the daily cap
+  can't be spread over days already past.
 - **A member that left** is no longer a member; its events after its
   `left` don't count. It may come back through a new `joined`.
 - **A vanished owner** (its key lost, its server gone, without giving the
@@ -324,8 +357,11 @@ the refusing member changes its mind: it lifts it, or sends a request
 itself. It is private: nothing is sent, the requester sees no answer, and
 the others never know. A request from a server the receiver blocked
 (section 7) is dropped without a trace. A request from a member already
-linked with the receiver adds the group to the link's relations, without
-asking.
+linked with the receiver (paired, and not suspended, core section 12.6)
+adds the group to the link's relations, without asking. A request from a
+member the receiver holds in any other state (a pairing waiting for an
+operator, a suspended one) is dropped: it may come again once that is
+settled.
 
 ### 4.2 Making the link
 
@@ -348,12 +384,18 @@ have consented: one by sending the request, the other by accepting it.
 Both store each other as `paired` at once (core section 7.3), with the
 group as the link's relation, and the caller sends `hello` (core section
 9.2) for versions and pins, as after an operator's acceptance. A link
-that already exists isn't made twice: the group is added to its relations.
+that already exists isn't made twice: the group is added to its relations,
+when it is `paired` and not suspended; a pairing in any other state
+doesn't gain the group, and `group-pair` is refused with the `404` above.
 
 ## 5. Requests and answers: the mail
 
 A mail carries what pairing needs and the list mustn't show: an address.
-With it, a member's address reaches only the members it accepted.
+With it, a member's address reaches only the members it writes to: a
+request carries the requester's to the member it asks, whether or not
+that member accepts (section 4, step 6); an answer carries the
+accepter's to the requester only. The others carry the mail without
+reading it.
 
 | Member | Type | Content |
 |--------|------|---------|
@@ -389,10 +431,20 @@ the group's ID and the mail's `id`, both decoded. The associated data is
 context.
 
 A member keeps a mail when its signature verifies under `from`'s current
-key, `from` and `to` are members, and it hasn't expired. It passes it on
-until it expires, keeps at most 1,000 mails per group (dropping the
-soonest to expire first), and opens only those to itself. A requester
-whose request expired unanswered may send it again.
+key, `from` and `to` are members, it hasn't expired, and the member
+hasn't kept it, or handled it, before. It reads `expires` as at most 30
+days after it received the mail. It passes the mail on until it expires,
+or until `from` or `to` is no longer a member, and then drops it. It
+opens only those to itself, and handles each once: a mail to itself that
+it handled is remembered until it expires, and not kept again if it
+comes back. A requester whose request expired unanswered may send it
+again.
+
+**Caps.** A member keeps at most twice as many mails from one sender as
+the group has members, and refuses that sender's next ones; and at most
+1,000 mails per group. Past 1,000, it drops, from the sender that has the
+most, the one soonest to expire, so that no sender can push the others'
+mail out.
 
 ## 6. Passing the list on
 
@@ -466,8 +518,11 @@ copy, or that the receiver called `group-join` on for the group and is
 waiting for; on `group-join`, a peer in state `paired`; on `group-pair`, a member of the group in the receiver's copy, not
 banned, not blocked, holding a request or answer the receiver can match
 (section 8.3). Requests from members heard on `group-pair` only go in a
-nonce memory of their own (for example at most 1,000 entries), and count
-against limits of their own (core section 8.3).
+nonce memory of their own (for example at most 1,000 entries), apart
+from those of servers using a code, and count against limits of their
+own (core section 8.3). Whether a key is a member's is a lookup, for
+example in an index of the members' current keys kept with each group's
+state: a stranger's request never makes the receiver replay a list.
 
 ### 8.1 group-sync
 
@@ -483,7 +538,7 @@ Answer `200`:
 
 | Field | Type | Content |
 |-------|------|---------|
-| `events` | array | envelopes the caller lacks, in `seq` order per member, at most 500 |
+| `events` | array | envelopes the caller lacks, sorted by member ID, then by `seq`, before the cap of at most 500, so that no member's events come with a gap the receiver could fill |
 | `mail` | array | mails the caller lacks |
 | `have` | object | the receiver's own, as in the request |
 | `more` | boolean | `true`: there is more; call again |
@@ -515,12 +570,15 @@ keeps from everyone else.
 
 The receiver checks that the caller's key is the current key of a member
 of the group, and that `answers` names a request it sent to that member,
-or an answer that member sent for one of its requests, not used before.
+or an answer that member sent for one of its requests, not used before
+and not expired.
 Then it stores the caller as `paired` (or adds the group to an existing
 link's relations), and answers `200`, signed, with `nextCommitment` and
 `inbound`. Neither side sends a name: each knows the other's from its
 latest `profile`, or its `joined` (section 3.3). Refusals: the `404` above; `409` when
-that request or answer was already used.
+that request or answer was already used. The receiver forgets what it
+sent once it expires or is used, and what was used once it would have
+expired.
 
 ### 8.4 group-join
 
@@ -602,12 +660,16 @@ servers; addresses too.
   compare no fingerprints: each trusts that the inviter checked the
   newcomer's, and that the owner chose the admins. A group is as careful
   as its least careful admin.
-- **A hacked member** sees names and keys, never an address it wasn't
-  given, and gets no link without a yes.
+- **A hacked member** sees names and keys, and the address of each member
+  that sends it a request (section 5), never another, and gets no link
+  without a yes. The caps of sections 3.2 and 5 bound what it can make
+  every copy keep.
 - **A hacked admin** can invite (each newcomer still asks every member,
   and only members that accept new members automatically say yes without
   their operator) and ban members, until the owner lifts the bans and
-  removes it. Its invitations are capped per day. A member that accepts
+  removes it. Its invitations are capped per day, and dated in the order
+it signs them (section 3.5): it can't date them on days before its last
+event. A member that accepts
   new members automatically trusts the group's admins entirely.
 - **A hacked owner** can do anything the owner does, dissolving the group
   included. The members' way out: block it, leave, make a new group.
@@ -636,7 +698,8 @@ sealed with HPKE); the codes' cases are in
    signed by the owner?), one mail per member for each newcomer, and
    whether pools and the cap still make sense.
 2. **Sizes.** 4,096-byte events, 2,048-byte mail, 1,000 mails, 500 events
-   a call: first guesses, to check against the first implementation.
+   a call, and the caps on what is kept (sections 3.2 and 5): first
+   guesses, to check against the first implementation.
 3. **Catching up after a long absence.** A member offline past a mail's
    30 days misses it; this draft lets the requester send an expired
    request again (section 5). Whether that is enough is open.

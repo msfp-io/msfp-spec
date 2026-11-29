@@ -26,11 +26,13 @@ import (
 )
 
 // The members of the examples: A the owner (key a), B an admin (key b),
-// C a member, N a newcomer, D a server banned later.
+// C a member, N a newcomer, D a server banned later, E a server banned,
+// unbanned and invited again.
 var (
 	keyGC = newKey(sha([]byte("msfp-spec group member c")))
 	keyGN = newKey(sha([]byte("msfp-spec group member n")))
 	keyGD = newKey(sha([]byte("msfp-spec group member d")))
+	keyGE = newKey(sha([]byte("msfp-spec group member e")))
 	// X25519 keys of the profiles, for the mail.
 	xC = mustX25519(sha([]byte("msfp-spec x25519 c")))
 	xN = mustX25519(sha([]byte("msfp-spec x25519 n")))
@@ -91,6 +93,7 @@ type gState struct {
 
 	ownerSeq  int64
 	lastSeq   map[string]int64            // member -> last kept seq
+	lastDate  map[string]int64            // member -> the date of its event at that seq
 	payloads  map[string]map[int64]string // member -> seq -> payload, for equivocation
 	adminLog  []adminChange
 	bans      map[string]string // banned event ID -> target
@@ -98,6 +101,7 @@ type gState struct {
 	capRank   map[string]int   // joined event ID -> its rank in its inviter's UTC day
 	removedAt map[string]int64 // admin -> lastSeq that counts
 	bannedAt  map[string]int64 // banned -> lastSeq that counts
+	banCut    map[string]int64 // the bans' cuts applied from the start of this replay
 	ever      map[string]bool  // named by a counted founded or joined
 }
 
@@ -109,7 +113,7 @@ type adminChange struct {
 
 func newState() *gState {
 	return &gState{Settings: map[string]int64{"waitDays": 3, "capPerDay": 5}, Keys: map[string]string{},
-		lastSeq: map[string]int64{}, payloads: map[string]map[int64]string{}, bans: map[string]string{},
+		lastSeq: map[string]int64{}, lastDate: map[string]int64{}, banCut: map[string]int64{}, payloads: map[string]map[int64]string{}, bans: map[string]string{},
 		joinedAt: map[string]int64{}, capRank: map[string]int{}, removedAt: map[string]int64{}, bannedAt: map[string]int64{}, ever: map[string]bool{},
 		Admins: []string{}, Members: []string{}, Banned: []string{}, Excluded: []string{}}
 }
@@ -224,9 +228,16 @@ func computeGroup(kept []*gKept) (gState, map[string]string, map[string]string) 
 		s = newState()
 		s.capRank = rank
 		maps.Copy(s.bannedAt, banCut)
+		maps.Copy(s.banCut, banCut)
 		maps.Copy(s.removedAt, removeCut)
 		verdict, reason = map[string]string{}, map[string]string{}
-		nextBan, nextRemove := map[string]int64{}, map[string]int64{}
+		nextRemove := map[string]int64{}
+		type banCutOf struct {
+			target  string
+			lastSeq int64
+		}
+		counted := map[string]banCutOf{} // counted banned event ID -> its cut
+		lifted := map[string]bool{}      // ban IDs a counted unbanned names
 		for _, k := range kept {
 			k.done = false
 		}
@@ -246,9 +257,9 @@ func computeGroup(kept []*gKept) (gState, map[string]string, map[string]string) 
 					ls, _ := num64(k.p, "lastSeq")
 					switch on, _ := k.p["on"].(bool); {
 					case k.typ == "banned":
-						if old, ok := nextBan[strOf(k.p, "target")]; !ok || ls < old {
-							nextBan[strOf(k.p, "target")] = ls
-						}
+						counted[k.e.ID] = banCutOf{strOf(k.p, "target"), ls}
+					case k.typ == "unbanned":
+						lifted[strOf(k.p, "ban")] = true
 					case k.typ == "admin" && !on:
 						if old, ok := nextRemove[strOf(k.p, "target")]; !ok || ls < old {
 							nextRemove[strOf(k.p, "target")] = ls
@@ -269,6 +280,17 @@ func computeGroup(kept []*gKept) (gState, map[string]string, map[string]string) 
 				verdict[k.e.ID], reason[k.e.ID] = "pending", "waiting for events it needs"
 			}
 		}
+		// A ban's cut, unless an unbanned that counts lifts that ban
+		// (section 3.5).
+		nextBan := map[string]int64{}
+		for id, b := range counted {
+			if lifted[id] {
+				continue
+			}
+			if old, ok := nextBan[b.target]; !ok || b.lastSeq < old {
+				nextBan[b.target] = b.lastSeq
+			}
+		}
 		if maps.Equal(nextBan, banCut) && maps.Equal(nextRemove, removeCut) {
 			break
 		}
@@ -282,6 +304,7 @@ func (s *gState) step(k *gKept, all []*gKept, final bool) (string, string) {
 	p, typ, signer, member, seq, date := k.p, k.typ, k.signer, k.member, k.seq, k.date
 	keep := func() {
 		s.lastSeq[member] = seq
+		s.lastDate[member] = date
 		if s.payloads[member] == nil {
 			s.payloads[member] = map[int64]string{}
 		}
@@ -374,6 +397,11 @@ func (s *gState) step(k *gKept, all []*gKept, final bool) (string, string) {
 			return "pending", ""
 		}
 	}
+	// Dates follow seqs (section 3.5): an event dated before its member's
+	// event at seq - 1 never counts.
+	if date < s.lastDate[member] {
+		return refuse("dated before its member's previous event")
+	}
 	admin := !owner && hasAsOf && asOf <= s.ownerSeq && s.adminAsOf(member, asOf)
 	switch typ {
 	case "profile":
@@ -464,6 +492,13 @@ func (s *gState) step(k *gKept, all []*gKept, final bool) (string, string) {
 			return fail("no such ban")
 		}
 		s.Banned = slices.DeleteFunc(s.Banned, func(x string) bool { return x == t })
+		// Its cut is lifted too: the member's later events count once a
+		// joined names it again.
+		if v, ok := s.banCut[t]; ok {
+			s.bannedAt[t] = v
+		} else {
+			delete(s.bannedAt, t)
+		}
 	case "left":
 		if owner {
 			return fail("the owner gives the group away before leaving")
@@ -508,7 +543,7 @@ func sorted(l []string) []string {
 // groupEvents is the example list: valid events, then invalid ones, each
 // judged on the state the valid ones before it built.
 func groupEvents() ([]gEvent, string) {
-	a, b, c, n, d := keyA.text(), keyB.text(), keyGC.text(), keyGN.text(), keyGD.text()
+	a, b, c, n, d, e := keyA.text(), keyB.text(), keyGC.text(), keyGN.text(), keyGD.text(), keyGE.text()
 	founded := signEvent("A founds Family", keyA, map[string]any{"type": "founded", "signer": a, "member": a, "seq": 1,
 		"date": groupDate, "ownerSeq": 1, "name": "Family", "settings": map[string]any{"waitDays": 3, "capPerDay": 5},
 		"nonce": b64.EncodeToString(seq(0x10, 16))})
@@ -539,13 +574,24 @@ func groupEvents() ([]gEvent, string) {
 		ev("A names C its heir", keyA, a, 4, map[string]any{"type": "heir", "target": c, "ownerSeq": 4}),
 		ev("A sets a 7-day wait", keyA, a, 5, map[string]any{"type": "settings", "name": "Family",
 			"settings": map[string]any{"waitDays": 7, "capPerDay": 5}, "ownerSeq": 5}),
+		ev("A invites E", keyA, a, 6, map[string]any{"type": "joined", "newMember": e, "name": "E", "ownerSeq": 6}),
+		ev("E's profile", keyGE, e, 1, map[string]any{"type": "profile", "name": "E"}),
+		ev("A bans E", keyA, a, 7, map[string]any{"type": "banned", "target": e, "lastSeq": 1, "ownerSeq": 7}),
+		ev("E's second profile, after its ban's lastSeq: counts, the ban lifted and E invited again", keyGE, e, 2,
+			map[string]any{"type": "profile", "name": "E, again"}),
 	}
+	banE := valid[len(valid)-2].ID
+	valid = append(valid,
+		ev("A lifts E's ban, and its cut", keyA, a, 8, map[string]any{"type": "unbanned", "ban": banE, "ownerSeq": 8}),
+		ev("A invites E again", keyA, a, 9, map[string]any{"type": "joined", "newMember": e, "name": "E", "ownerSeq": 9}))
 	bad := []gEvent{
 		ev("C, a member, invites", keyGC, c, 2, map[string]any{"type": "joined", "newMember": keyB2.text(), "name": "X", "asOf": 5}),
 		ev("B, an admin, bans the owner", keyB, b, 6, map[string]any{"type": "banned", "target": a, "lastSeq": 5, "asOf": 5}),
 		ev("B names an admin", keyB, b, 7, map[string]any{"type": "admin", "target": c, "on": true, "asOf": 5}),
-		ev("the owner leaves without giving the group away", keyA, a, 6, map[string]any{"type": "left"}),
-		ev("an owner event that skips an ownerSeq: pending", keyA, a, 7, map[string]any{"type": "heir", "target": b, "ownerSeq": 7}),
+		ev("A's profile, dated before its previous event: dates follow seqs", keyA, a, 10,
+			map[string]any{"type": "profile", "name": "A", "date": groupDate + 1}),
+		ev("the owner leaves without giving the group away", keyA, a, 11, map[string]any{"type": "left"}),
+		ev("an owner event that skips an ownerSeq: pending", keyA, a, 12, map[string]any{"type": "heir", "target": b, "ownerSeq": 11}),
 		ev("a seq that skips one: pending", keyGN, n, 3, map[string]any{"type": "profile", "name": "N"}),
 		ev("D's profile, signed after its ban's lastSeq: cut, whichever comes first", keyGD, d, 1, map[string]any{"type": "profile", "name": "D"}),
 		func() gEvent {
@@ -566,8 +612,8 @@ func groupEvents() ([]gEvent, string) {
 		}(),
 		ev("dated an hour ahead of the copy's clock", keyGC, c, 2, map[string]any{"type": "profile", "name": "C", "date": groupDate + 4000}),
 		ev("N again, with another seq 1: equivocation, both dropped", keyGN, n, 1, map[string]any{"type": "profile", "name": "N, again"}),
-		ev("C claims an event of A's two seqs ahead (a gap in A's seqs): not kept", keyGC, a, 9,
-			map[string]any{"type": "heir", "target": c, "ownerSeq": 9}),
+		ev("C claims an event of A's two seqs ahead (a gap in A's seqs): not kept", keyGC, a, 14,
+			map[string]any{"type": "heir", "target": c, "ownerSeq": 14}),
 	}
 	// C claims A's joined events, earlier in the day of A's real
 	// invitation of B, up to A's daily cap: not kept, so B stays a member
@@ -746,13 +792,13 @@ func genV0Groups() []byte {
 		About: []string{
 			"The groups part (spec/v0/groups.md). Generated by tools/vectors; no implementation has produced them yet.",
 			"keys: the members' Ed25519 keys by name (a and b are keys.json's; seeds are SHA-256 of an ASCII text, see tools/vectors/groups.go). Member IDs are these keys, base64url.",
-			"events: one set, with now as the copy's clock. A copy keeps those that pass section 3.2's checks, and the state is what they give in section 3.5's replay, whatever order they arrived in. valid means the event counts in that state; reason says why another doesn't (not kept, refused, pending or forged). The equivocation drops both of N's profiles and excludes N; D's profile, after its ban's lastSeq, never counts, whichever arrives first. payload is the event's bytes as text; event is their base64url; id is base64url of SHA-256 of the payload.",
+			"events: one set, with now as the copy's clock. A copy keeps those that pass section 3.2's checks, and the state is what they give in section 3.5's replay, whatever order they arrived in. valid means the event counts in that state; reason says why another doesn't (not kept, refused, pending or forged). The equivocation drops both of N's profiles and excludes N; D's profile, after its ban's lastSeq, never counts, whichever arrives first. E is banned, then its ban lifted (and its cut with it) and E invited again: its profile after the ban's lastSeq counts. An event dated before its member's event of the seq before never counts: dates follow seqs. payload is the event's bytes as text; event is their base64url; id is base64url of SHA-256 of the payload.",
 			"state: what a copy computes once it kept the valid events and met the invalid ones (groups section 3.5): member IDs, sorted.",
 			"code: a pairing code for the group (core section 5.1, groups section 2), made by B, with the group's ID and name.",
 			"joinProof: group-join's proof of that code (groups section 8.4) by D, already paired with B: HMAC-SHA256 keyed with the code's secret over msfp-group-join-1 and a line feed, then D's 32 raw public-key bytes.",
 			"mail: N's request to C (groups section 5), sealed with HPKE base mode, DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, AES-128-GCM, to C's encryption key; recipientX25519Private opens it. Opened, it holds address, nextCommitment and inbound (certificates optional), no name: a member's name is its profile's. info and aad are hex. The generator seals with a fixed ephemeral key, and opens with Go's crypto/hpke.",
 		},
-		Keys: map[string]string{"a": keyA.text(), "b": keyB.text(), "c": keyGC.text(), "n": keyGN.text(), "d": keyGD.text()},
+		Keys: map[string]string{"a": keyA.text(), "b": keyB.text(), "c": keyGC.text(), "n": keyGN.text(), "d": keyGD.text(), "e": keyGE.text()},
 		Now:  groupNow, Events: judged, State: state, Group: g, Name: "Family",
 		Code: v0Code{"b", "https://b.example.org", secretS, expires,
 			makeGroupCode(core0.prefix, keyB.pub, secret, expires, gid, "Family", "https://b.example.org"), b64.EncodeToString(sha(secret))},
