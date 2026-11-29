@@ -25,9 +25,9 @@ four problems.
 
 1. **Ending is all or nothing.** "End the pairing" ends the link whatever
    holds it (core section 7.4), and records the peer's keys as
-   forgotten. On 2026-11-21 the owner ended zecopter's pairing with its
-   Jellyfin server. The pairing had been made through a two-server group,
-   "patate", so the group lost its only link. Neither server could reach
+   forgotten. On 2026-11-21 an operator ended a pairing between two
+   servers. The pairing had been made through a two-server group, so
+   the group lost its only link. Neither server could reach
    the other through it any more, and their requests to pair again were
    kept as "sent" but never arrived. That needed two new rules the same
    day: "No way in" (groups section 6) and "A member back in" (groups

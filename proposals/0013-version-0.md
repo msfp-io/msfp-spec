@@ -44,8 +44,7 @@ the labels, the code prefix). Mostly mechanical.
 
 A server of version 0 and one of today's version 1 have no common core:
 they can't talk (core section 10.3). Every implementation is released at
-once, and every server running them (zecopter and stream.zecopter) is
-updated together.
+once, and every server running them is updated together.
 
 ## Open points
 
