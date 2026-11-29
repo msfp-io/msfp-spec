@@ -335,7 +335,11 @@ When C accepts N's request:
   address, from N's request;
 - if N can't be called ([core section 7.5](core.md#75-a-peer-that-cant-be-called)),
   C sends N an **answer** (section 5) carrying C's address, and N calls
-  `group-pair` on C;
+  `group-pair` on C. N acts on an answer only when its `answers` names a
+  request N sent to C that hasn't expired, and only when C isn't blocked
+  nor refused by N ([core section 7.4](core.md#74-ending-a-pairing)):
+  any other answer is dropped, so no member can make N pair by an answer
+  N never asked for;
 - if neither can be called, they can't be linked, as with codes.
 
 `group-pair` (section 8.3) proves that its caller is a member of the
