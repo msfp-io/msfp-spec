@@ -63,7 +63,7 @@ Every method returns an error besides what is listed.
 | `LibraryIDs() -> map[hostID]publicID`, `PutLibraryID(hostID, publicID)` | gone libraries included: a public ID is never reused |
 | `Sent(peer, keys) -> []string`, `MarkSent(peer, keys)` | which title keys a peer was ever sent: a changes answer names in `gone` only those |
 | `Leftovers()`, `PutLeftover`, `DeleteLeftover` | playbacks this server started on peers, to stop after a restart |
-| `PutPeerTitles(peer, reading, titles)` | a peer's titles, added or replaced, marked with the reading; a whole reading's all at its end, in one `Update` |
+| `PutPeerTitles(peer, reading, titles)` | a peer's titles, added or replaced, marked with the reading; a changes reading's page by page; without `ReadingTx`, a whole reading's all at its end, in one `Update` |
 | `EndReading(peer, reading)` | after a whole reading: drops titles not marked with it |
 | `DropPeerTitles(peer, keys)` | a changes reading's `gone` |
 | `PeerTitles(peer, after, limit) -> []Title`, `PeerTitle(peer, key) -> Title` | in key order |
@@ -94,6 +94,22 @@ them. The shipped stores do.
 | `Downloads() -> []DownloadRecord` | every download kept, of both sides |
 | `PutDownload(DownloadRecord)` | adds or replaces one, by its `Viewer` and `ID` |
 | `DeleteDownload(viewer, id)` | an absent one is no error |
+
+**`ReadingTx`**, optional: a `Tx` implements it to stage a whole-list
+reading's pages as they come, apart from the peer's titles, instead of
+the engine holding them in memory until the last page, and to count what
+is kept of a peer, so that it stays within `MaxPeerTitles`
+([listing 3.2](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/listing.md#32-whole-list-or-changes):
+a whole reading that fails halfway changes nothing). Without it, a whole
+list is held in memory, and what changes readings add is bounded by the
+whole reading that comes at least daily. The shipped stores do.
+
+| Method | Content |
+|--------|---------|
+| `StagePeerTitles(peer, reading, titles)` | a page of a whole reading, kept apart: the peer's titles stay as they are |
+| `CommitReading(peer, reading)` | the reading's staged titles become the peer's titles, every other is dropped, nothing stays staged |
+| `DropStaged(peer)` | what is staged of a peer, of any reading (one that failed, or a restart cut) |
+| `CountPeerTitles(peer) -> int` | how many titles are kept of a peer |
 
 **`OwnLogTx`**, optional: a `Tx` implements it when the engine keeps the
 change log of the host's own catalog (a Catalog without `ChangeLog`).
@@ -334,7 +350,7 @@ apart, in its form.
 | `Peer` | `PeerRef`, above |
 | `AudioTrack` | the audio played: the one asked, else the file's default. Subtitles never make a playback transcode, but for `Transcode.BurnSubtitle` |
 | `StartMs` | where to start, in the copy; 0 for a download or a scan |
-| `MaxBitrateKbps` | the cap in effect for a play; 0 for none. A download's pace is the engine's |
+| `MaxBitrateKbps` | the cap in effect for a play; 0 for none, and always 0 for a download or a scan: a download's pace is the engine's, a transcode's own cap is in `Transcode` |
 | `Queue` | for a music play, the queued tracks to prepare under the same playback: `QueuedCopy{Place, Title, Copy, Delivery, MediaType, Transcode, Served}` ([music 5.2](../spec/v0/music.md#52-the-queue)) |
 | `Admit` | `func(method) -> (Slot, error)`, below |
 

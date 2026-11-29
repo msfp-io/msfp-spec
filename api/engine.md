@@ -59,7 +59,8 @@ be empty when the stored record says the server can't be called.
 | `MaxBitrateKbps` | 0 (none) | this server's cap on what peers play here |
 | `Encoders` | the baseline's: `h264` and `aac`, `sdr`, `wire.DefaultSegments` | what `Playback` makes ([playing 2.7](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/playing.md#27-delivery)): the codecs it encodes (registry tokens), the ranges it makes (`sdr`, `keep`), and the codecs each HLS segment format (`mp2t`, `mp4`) carries. A peer's transcode to another codec or range, and a remux or a copied stream a segment format can't carry, are refused `409` `delivery-refused` |
 | `LongestPlayback` | 24 hours | a peer's playback longer than this ends |
-| `SyncEvery` | 30 minutes | how often peers' catalogs are read |
+| `SyncEvery` | 30 minutes | how often peers' catalogs are read (at most 2 at once); a whole reading at least daily, so that what a peer's `gone` never named is dropped |
+| `MaxPeerTitles` | 1,000,000 (the most) | the titles kept of each peer: a reading that would keep more fails, and the next one is whole. Counted with a store that implements `ReadingTx` ([host.md section 1.1](host.md#11-tx)); else a reading's own |
 
 ## 2. Settings
 
@@ -400,7 +401,12 @@ Fetch(id, path: MediaPath, rng: String, out: ResponseSink)
 - A fetch is cut when its playback ends.
 - `msfp.NewHTTPSink(ctx, w)` is a `ResponseSink` on an
   `http.ResponseWriter`: only `Content-Type`, `Content-Length`,
-  `Content-Range`, `Accept-Ranges`, `ETag`, no content coding.
+  `Content-Range`, `Accept-Ranges`, `ETag`, no content coding, and always
+  `X-Content-Type-Options: nosniff` and
+  `Content-Security-Policy: sandbox; default-src 'none'`
+  ([fetching 3](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/fetching.md#3-what-is-fetched)).
+  A host with a sink of its own sets those two itself. A relayed file
+  keeps the copy's `mediaType` only when it is `video/` or `audio/`.
   `msfp.ParseRange(h)` reads a `Range` header by media 2.1.
 
 ### 6.3 Seeing what peers hold
@@ -487,7 +493,7 @@ RunOnce()    everything due now, the hourly work included, waited for
 | the scheduled hellos of a server that can't be called | keys: our change of key ended after 30 days, `rotate` sent again daily, a revoked key's 30 days, peers suspended 30 days made `gone` |
 | peers' catalogs read when due: a minute after start, then every `SyncEvery`, at once when wants change | addresses: our move ended, late peers told again, peers' new addresses tried again |
 | groups synced with their members, every 30 seconds; with `SetGroupAnswer(true)`, requests still waiting accepted | `group-join`s unanswered for 30 days dropped, on both sides |
-| peers' playbacks here expired: no `progress` and no fetch for 2 minutes (looked at every 30 seconds), or over `LongestPlayback` | leftovers stopped (once; never a playback started since) |
+| peers' playbacks here expired: no `progress` and no fetch for 2 minutes (looked at every 30 seconds, and at each request: a playback past its limit is refused then), or over `LongestPlayback` | leftovers stopped (once; never a playback started since) |
 | `progress` due to peers for our viewers | the engine's own change log refreshed |
 
 - The hour is `Config.Clock`'s (a clock set back runs the hourly work
