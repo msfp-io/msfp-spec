@@ -134,7 +134,12 @@ An event travels as a JSON object:
 | `signature` | string | base64url of the Ed25519 signature ([core section 2.1](core.md#21-ed25519)) of the bytes `msfp-group-event-1\n` followed by the payload's bytes |
 
 The payload is signed as bytes and never rebuilt: every member keeps and
-passes on the exact bytes. An event's **ID** is SHA-256 of its payload's
+passes on the exact bytes. The labels of this part's signatures
+(`msfp-group-event-1`, `msfp-group-mail-1`, `msfp-group-join-1`) are
+versioned on their own, as the core's statements' labels are
+([core section 15](core.md#15-versioning)): the `1` is the version of
+that signed form, not of the core nor of this part, and a change to the
+form changes its label. An event's **ID** is SHA-256 of its payload's
 bytes. A **group's ID** is the ID of its `founded` event. Both are written
 base64url (43 characters).
 

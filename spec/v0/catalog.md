@@ -159,7 +159,10 @@ anything.
   ([groups section 9](groups.md#9-sharing-and-limits)). While it is off,
   the owning server leaves its `local` titles out of `titles`, as if it
   couldn't name them. Turning it on or off is a change of what it offers
-  the caller: it forces a whole reading (section 3).
+  the caller: it forces a whole reading (section 3). The seasons,
+  episodes and extras keyed under a `local` title are `local` titles
+  too, and follow the same switch
+  ([MSFP Media's video, section 4.5](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/video.md#45-the-local-scheme)).
 - A title its content part can't name under a public scheme, and that
   isn't shared as `local`, is not sent.
 - Of the owning server, a peer never learns files, paths or its media
@@ -177,26 +180,28 @@ server's alone to decide (section 5), checked on every signed call.
 
 ## 7. Open questions
 
-Settled by the owner on 2026-11-17; each says how. The section numbers
-are those of this part before
-[proposal 19](../../proposals/0019-msfp-media.md) moved its language to
-MSFP Media's listing; what they name is now in listing.
+Settled by the owner on 2026-11-17; each says how. Where an item's rule
+moved to MSFP Media's listing with
+[proposal 19](../../proposals/0019-msfp-media.md), it names listing's
+section; "section" alone is this part's.
 
 1. **Paging.** A whole-list reading whose size is a multiple of 5,000 ends
    with one empty page.
    **Settled:** fine as it is; one more small call. Since the revision
    of version 0 ([proposal 16](../../proposals/0016-version-0-revision.md)),
-   `next` is set only when titles remain, so no reading ends with an
-   empty page.
+   a whole-list reading sets `next` only when titles remain, so it never
+   ends with an empty page; a changes reading sets it when there may be
+   more changes, and may end with one
+   ([listing section 3.1](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/listing.md#31-paging-and-ordering)).
 2. **How often a library ID may change** (proposal 2, open point 2).
-   Section 2.1 says "stable" and "never reused"; a cap (for example "only
+   [Listing section 2.1](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/listing.md#21-library-ids) says "stable" and "never reused"; a cap (for example "only
    when the library is removed") would be hard to check.
    **Settled:** "stable" and "never reused", no cap.
 3. **One rule for every identifier** (proposal 2, open point 3). Rather
    than one rule for library IDs here and one for version IDs in
    playback, the specification could state once that every identifier
    an owning server sends is opaque, and list them.
-   **Settled:** yes, section 2.1 states it once and lists them.
+   **Settled:** yes, listing section 2.1 states it once and lists them.
 
 The open points of proposal 5 (TMDB's numbering, IMDb episode IDs, the
 cap of 16 for `with`) moved to [video](video.md#8-open-questions) with the
@@ -205,7 +210,7 @@ rules they concern.
 **Choices this draft made, confirmed by the owner on 2026-11-17** (when the video rules were moved
 out of this part on 2026-11-17):
 
-4. **Language tags stay defined here** (section 3), since `play`'s
+4. **Language tags stay defined here** (then section 3), since `play`'s
    `audioLanguage` uses them whatever the content part; `video` uses them
    in its copies' tracks. Since proposal 19 they are defined in MSFP
    Media's base section 2.4.
@@ -216,27 +221,28 @@ out of this part on 2026-11-17):
 **Choices made when writing the revision of version 0** (proposal 16
 gave no bound for them):
 
-6. **The 3 MiB bound is the owning server's** (section 3.1): a caller
+6. **The 3 MiB bound is the owning server's** ([listing section 3.1](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/listing.md#31-paging-and-ordering)): a caller
    still accepts what the core allows, and a title that alone would pass
    3 MiB is not sent.
-7. **The opaque parts of keys** (section 4.2) take the form of library
+7. **The opaque parts of keys** ([listing section 4.2](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/listing.md#42-opaque-parts-of-a-key)) take the form of library
    IDs: 1 to 64 characters of `A–Z a–z 0–9 _ -`.
 8. **The description's `year`** is 1800 to 9999, as video's (music's
    titles carry dates, not `year`); its image bound is 1 MiB, and the
-   image is fetched with the catalog's own `image` call (section 4.4),
+   image is fetched with the catalog's own `image` call
+   ([listing section 4.4](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/listing.md#44-the-image-of-a-local-title-image)),
    shared by video and music.
 9. **`local` sharing on a link** follows the union of its relations, as
    offers do (section 5).
 10. **Extras** are sent only with their title, in its library, and go
-    with it (section 3.5).
+    with it ([listing section 3.5](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/listing.md#35-extras)).
 11. **After `play` disagrees with the catalog**, the viewer's server
-    reads again with `since` as soon as section 3.2's spacing allows
-    (section 3.4).
+    reads again with `since` as soon as the spacing of section 3 allows
+    ([listing section 3.4](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/listing.md#34-copies)).
 
 **Neutrality, decided by the owner on 2026-11-22**
 ([proposal 17](../../proposals/0017-neutrality.md)):
 
-12. **A library's `kind` is open** (section 2): a token, kept when
+12. **A library's `kind` is open** (then section 2): a token, kept when
     unknown; absent when the owning server has none. `""` is no longer
     sent, and counts as absent. Dropped by the whole of proposal 17
     (item 15).
@@ -244,7 +250,7 @@ gave no bound for them):
     ([MSFP Media's registry](https://github.com/msfp-io/msfp-media/blob/main/spec/registry.md)
     since proposal 19): a new scheme is an entry there. `tmdb` joins
     `ids`, and `ids` join one title keyed under two schemes
-    (section 4.1). The order of schemes is a "should".
+    ([listing section 4.1](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/listing.md#41-same-title-same-key)). The order of schemes is a "should".
 14. **No product text here.** What this part said of media servers, and
     the JPEG DNL rule, moved to the implementers' notes, now
     [MSFP Media's notes](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/notes.md#catalog).
@@ -253,13 +259,15 @@ gave no bound for them):
 
 **The whole of proposal 17, as frozen** (2026-11-22):
 
-15. **No library `kind`** (section 2): the titles' keys say what a
-    library holds. **No title `kind`** (section 3): the key says it.
+15. **No library `kind`** ([listing section 2](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/listing.md#2-libraries)): the titles' keys say what a
+    library holds. **No title `kind`** ([listing section 3](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/listing.md#3-titles)): the key says it.
     Both, sent, are unknown members, ignored.
-16. **`ids` only where they add something** (section 4.1): on video,
-    episodes and titles keyed under `tvdb`; on music, `mbreleasegroup`
+16. **`ids` only where they add something** ([listing section 4.1](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/listing.md#41-same-title-same-key)): on video,
+    episodes and series keyed under `tvdb` (since 2026-11-29, as
+    [MSFP Media's video, section 4.3](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/video.md#43-other-identifiers)
+    says); on music, `mbreleasegroup`
     and `mbrecording` on `mb` titles; never on `local` titles.
-17. **`image`'s answer is `{"ticket"}`** (section 4.4): the viewer's
+17. **`image`'s answer is `{"ticket"}`** ([listing section 4.4](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/listing.md#44-the-image-of-a-local-title-image)): the viewer's
     server builds the URL from the stream root and the ticket. The
     `local` title's "never a file name" guidance went; the switch of
     section 5 protects it.

@@ -297,7 +297,8 @@ them those reads, outside any playback of a viewer. It is off by default
 pairing and per group, with a number of scans a day.
 
 - **The request.** A `play` with `purpose` `scan` and `delivery` `file`;
-  any other delivery of the list is refused (`400`). One scan is of one
+  any other delivery of the list, and a scan without `delivery`, is
+  refused (`400`). One scan is of one
   copy. A copy of several parts is never delivered as `file`, so it is
   never scanned.
 - **No stream used.** A scan counts against `scansPerDay` only (started
@@ -434,7 +435,9 @@ confirmed:
     tickets of 10 minutes; 2 reads at once; ~~32 MiB per scan ticket~~
     `scanBytes` since proposal 17.
 18. **One refusal type for every limit** (`stream-limit-reached`), for
-    downloads and scans as for streams; `delivery-refused` is new.
+    downloads and scans as for streams; `delivery-refused` is new, and
+    since proposal 19 `target-refused` beside it, for a target the
+    owning server doesn't make.
 
 **Proposal 17** (adopted 2026-11-22, [neutrality](../../proposals/0017-neutrality.md)):
 no capabilities, the baseline without `delivery` and its picture,
@@ -446,8 +449,9 @@ playback IDs, no default bitrate ceiling, limits up to 1,000, no
 where it was silent, to be confirmed:
 
 19. **`purpose` stays closed**: one not of its list is `400`; an unknown
-    `delivery` token is `409` `delivery-refused`, like a remux's media
-    type or a codec, since it names what to serve (section 2.1).
+    `delivery` token is `409` `delivery-refused`, since it names what to
+    serve, and a remux's media type or a codec the owning server doesn't
+    make is `409` `target-refused` (section 2.1).
 20. **The baseline is HLS** (section 2.7): without `delivery`, an answer
     with `protocol` `file` is refused, and the baseline's audio has at
     most 2 channels, as a transcode with `audioChannels` left out.
@@ -483,8 +487,8 @@ form, to be confirmed:
 29. **A scan answer's `scanBytes`** that isn't an integer counts as
     missing: 4 MiB (section 2.3).
 30. **A `range` that is a token not of its list** gets `409`
-    `delivery-refused`, as an unknown `delivery` does, since it names
-    what to serve (section 2.7).
+    `target-refused`, as another target the owning server doesn't make
+    does, since it names what to serve (section 2.7).
 31. ~~**A transcode of a track with audio `copy`** still counts as a
     transcode~~ Superseded by the owner's decision of 2026-11-29: a
     transcode that converts nothing, an audio-only copy with `audioCodec`
@@ -500,7 +504,7 @@ Since proposal 19, a target the owning server doesn't make (a remux's
 media type, a transcode codec, `copy`, `range` or `burnSubtitle`) is
 refused with `409` `target-refused`, not `delivery-refused`
 ([MSFP Media's base, section 4](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/base.md#4-refusals));
-items 18, 19 and 30 above read so. Choices of the writing:
+items 18, 19 and 30 above are written so. Choices of the writing:
 
 32. **`capabilities` is refused** between servers (`400`), not ignored
     as an unknown member, so that a device is never described to a peer

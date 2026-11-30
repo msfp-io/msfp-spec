@@ -251,6 +251,16 @@ Cases, valid and not, are in
   | play | `play` | the viewer's server calls the owning server | [playback](playback.md#2-play) |
   | progress | `progress` | the viewer's server calls the owning server | [playback](playback.md#3-progress) |
   | stop | `stop` | the viewer's server calls the owning server | [playback](playback.md#4-stop) |
+  | image | `image` | the viewer's server calls the owning server | [catalog](catalog.md#4-title-keys) |
+  | previews | `previews` | the viewer's server calls the owning server | [video](video.md#56-previews) |
+  | lyrics | `lyrics` | the viewer's server calls the owning server | [music](music.md#6-lyrics) |
+  | group-sync | `group-sync` | either of two members linked through the group, or of a server waiting to join and the member it asked | [groups](groups.md#81-group-sync) |
+  | group-push | `group-push` | a member calls the members it is linked with through the group | [groups](groups.md#82-group-push) |
+  | group-pair | `group-pair` | a member calls the member whose request it accepted, or that answered its own | [groups](groups.md#83-group-pair) |
+  | group-join | `group-join` | a server paired with a group code's maker calls the maker | [groups](groups.md#84-group-join) |
+
+  A call's path is its name, under the base; a part's calls are made
+  only while that part is on between the two (section 10.4).
 
   The media is under the stream root, `<address><prefix>/api/v1/stream/`
   ([media](media.md#1-the-urls)).
@@ -2384,7 +2394,17 @@ there since: a target the source doesn't make is refused with `409`
 ([MSFP Media's base, section 4](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/base.md#4-refusals));
 and the interval of `progress` and the idle limit are the source's
 ([MSFP Media's playing, section 3](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/playing.md#3-progress)).
-Points 43, 45, 46 and 47 read so.
+Points 43, 45, 46 and 47 read so. Points 42 and 44 name rules that have
+changed there too: a music copy's `durationMs` runs from 1 to
+86,400,000, and a copy without one in range is skipped
+([MSFP Media's music, section 3.3](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/music.md#33-a-tracks-copies));
+the request has no `maxAudioChannels` nor `subtitleLanguage` any more
+(a transcode's `audioChannels`,
+[MSFP Media's playing, section 2.7](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/playing.md#27-delivery);
+the subtitles are the caller's choice,
+[MSFP Media's video, section 5.4](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/video.md#54-choosing-the-subtitles));
+and a skip marker without an `endMs` in range is dropped
+([MSFP Media's video, sections 3.4 and 3.8](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/video.md#34-chapters-and-skip-markers)).
 
 **Rules and checks**
 

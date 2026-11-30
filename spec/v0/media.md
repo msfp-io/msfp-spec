@@ -172,8 +172,8 @@ it is). Between servers:
 
 ## 6. Open questions
 
-Whether media should be signed is
-[fetching's open question](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/fetching.md#6-open-questions).
+Whether media should be signed (this list's item 1, before proposal 19)
+is [fetching's open question](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/fetching.md#6-open-questions).
 
 The choices below were made while this part held the fetching rules
 that are now MSFP Media's; their sections are fetching's unless MSFP is
@@ -211,8 +211,10 @@ proposal gives no number or form; they may change as implementations
 show):
 
 7. **URL forms**: `subtitles/<id>/whole`, `ass/<id>/<part>` and
-   `ass/<id>/whole`, `fonts/<n>` (0 to 7; below `fontCount` since
-   proposal 17) and `image` (fetching section 1).
+   `ass/<id>/whole`, `fonts/<n>` (0 to 7 then; since proposal 17, below
+   `fontCount`, at most 64 fonts a copy: `fonts/0` to `fonts/63`,
+   [MSFP Media's video, section 6.6](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/video.md#66-fonts))
+   and `image` (fetching section 1).
    The forms of every URL a content part adds are fetching's; video says
    only what their bytes are.
 8. **Sizes**: a whole text track 16 MiB; a font 10 MiB, an image 1 MiB
