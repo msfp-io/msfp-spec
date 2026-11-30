@@ -124,6 +124,7 @@ class FakeServer:
         self.inflight = {}              # claimed key -> requests in flight (core 8.3 item 3)
         self.playbacks = {}             # id -> dict
         self.gone = set()               # titles it offered and no longer holds (MSFP Media base 4: gone)
+        self.gone_local = set()         # those of them that were local (catalog 5: seen only with the local switch)
         self.tickets = {}               # ticket -> id
         self.seq = 1
         self.log = []                   # (seq, key, "add"/"gone")
@@ -507,7 +508,9 @@ class FakeServer:
 
     def op_change(self):
         with self.lock:
+            local = {k for k, t in self.titles.items() if t.get("local")}
             change_titles(self)
+            self.gone_local |= local - self.titles.keys()
 
     def _local(self, on):
         with self.lock:
@@ -1000,7 +1003,8 @@ class FakeServer:
             keys = sorted((k for k, s in self.changes.items() if s > since), key=str.encode)
             titles = [self._shown(dict(self.titles[k], key=k)) for k in keys if k in shown]
             kind = q.get("kind")
-            gone = [k for k in keys if k not in self.titles and (kind is None or kind_of(k)[0] == kind)]
+            gone = [k for k in keys if k not in self.titles and (kind is None or kind_of(k)[0] == kind)
+                    and not self._hidden(peer, k)]
             return 200, dumps({"titles": titles, "gone": gone, "changes": True, "seq": self.seq}), sk
         page = [(k, lib) for k, lib in listed if k.encode() > after.encode()]
         out = {"titles": [self._shown(dict(self.titles[k], key=k, library=lib)) for k, lib in page[:5000]], "seq": self.seq}
@@ -1098,11 +1102,11 @@ class FakeServer:
         if {"play": lim["streams"], "download": lim["downloads"], "scan": lim["scansPerDay"]}[purpose] == 0:
             return 409, busy, sk
         copies = self._copies(t)
+        if self._hidden(peer, t):
+            return 404, NF, sk
         if self._gone(t, "nogone"):
             return 404, GONE, sk
         if t not in self.titles or not copies or (self.titles[t]["library"] not in {x["id"] for x in self.libraries}):
-            return 404, NF, sk
-        if self.titles[t].get("local") and not peer.local:
             return 404, NF, sk
         cp = next((c for c in copies if c["id"] == j.get("versionId")), None)
         cp = cp or (copies[-1] if "lastcopy" in self.faults else copies[0])
@@ -1291,6 +1295,13 @@ class FakeServer:
         self.tickets[ticket] = pid
         return ticket
 
+    def _hidden(self, peer, key):
+        """Catalog 5: a local title, held or removed, is one a peer without
+        the local switch never sees: not-found, never gone (MSFP Media base
+        4: gone only for a title the caller could see). Asked before _gone."""
+        t = self.titles.get(key)
+        return not peer.local and bool(t.get("local") if t else key in self.gone_local)
+
     def _gone(self, key, fault):
         """MSFP Media base 4: a title it held for its peers and no longer holds
         is answered gone, on play, image, previews and lyrics (the fault:
@@ -1302,6 +1313,8 @@ class FakeServer:
             return 404, NS, sk
         if check_previews_request(j):
             return 400, BAD, sk
+        if self._hidden(peer, j["title"]):
+            return 404, NF, sk
         if self._gone(j["title"], "nogonepreviews"):
             return 404, GONE, sk
         cp = next((c for c in self._copies(j["title"]) if c["id"] == j["versionId"]), None)
@@ -1316,6 +1329,8 @@ class FakeServer:
             return 404, NS, sk
         if not isinstance(j, dict) or not isinstance(j.get("title"), str):
             return 400, BAD, sk
+        if self._hidden(peer, j["title"]):
+            return 404, NF, sk
         if self._gone(j["title"], "nogoneimage"):
             return 404, GONE, sk
         if not peer.local or not has_image(j["title"], self.titles.get(j["title"])):
@@ -1327,6 +1342,8 @@ class FakeServer:
             return 404, NS, sk
         if check_lyrics_request(j):
             return 400, BAD, sk
+        if self._hidden(peer, j["title"]):
+            return 404, NF, sk
         if self._gone(j["title"], "nogonelyrics"):
             return 404, GONE, sk
         cp = next((c for c in self._copies(j["title"]) if c["id"] == j["versionId"]), None)
