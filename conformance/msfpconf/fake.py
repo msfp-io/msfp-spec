@@ -1039,6 +1039,8 @@ class FakeServer:
                           ("maxBitrateKbps", lambda v: is_int(v) and 1000 <= v <= 10000000 and v % 1000 == 0),
                           ("audioChannels", lambda v: is_int(v) and v in (2, 6, 8)),
                           ("burnSubtitle", lambda v: isinstance(v, str))):
+                if f == "burnSubtitle" and music_key(j.get("title")) == "track":
+                    continue                # ignored on a track: nothing to burn it into (MSFP Media music 5)
                 if f in tr and not ok(tr[f]):
                     return "transcode." + f
         if purpose == "download" and (known or delivery is None) and not (
@@ -1101,6 +1103,8 @@ class FakeServer:
         cp = next((c for c in copies if c["id"] == j.get("versionId")), None)
         cp = cp or (copies[-1] if "lastcopy" in self.faults else copies[0])
         tr = j.get("transcode") or {}
+        if music_key(t) == "track":
+            tr = {k: v for k, v in tr.items() if k != "burnSubtitle"}     # ignored on a track (MSFP Media music 5)
         if "audioTrack" in j and not (isinstance(j["audioTrack"], str) and re.fullmatch(r"a(0|[1-9][0-9]{0,2})", j["audioTrack"])):
             return 400, BAD, sk
         if "burnSubtitle" in tr and not re.fullmatch(r"s(0|[1-9][0-9]{0,2})", tr["burnSubtitle"]):
@@ -1144,6 +1148,13 @@ class FakeServer:
             return 400, BAD, sk
         if tr.get("videoCodec") == "copy" and "burnSubtitle" in tr and "burncopy" not in self.faults:
             return 409, target, sk
+        # A copied picture can't be brought within the cap: video copy above it
+        # is refused (MSFP Media playing 2.7), the transcode's own cap among
+        # step 6's; a durationMs of 0 is above any cap.
+        tcap = min([x for x in (j.get("maxBitrateKbps", 0), lim["bitrateKbps"], tr.get("maxBitrateKbps", 0)) if x] or [0])
+        if purpose == "play" and delivery == "transcode" and tr.get("videoCodec") == "copy" and cp.get("video") and tcap \
+                and (not cp["durationMs"] or cp["size"] * 8 / cp["durationMs"] > tcap):
+            return 409, target, sk
         audio = self._default_audio(cp, j.get("audioTrack"))
         if "defaultaudio" in self.faults and "audioTrack" not in j and len(cp.get("audioTracks") or []) > 1:
             audio = cp["audioTracks"][-1]
@@ -1159,7 +1170,10 @@ class FakeServer:
             method = "remux" if (self._within(cp, audio) and under) or "baselinecopy" in self.faults else "transcode"
             if "baseline" in self.faults and "startPositionMs" in j and cp.get("parts", 1) < 2:
                 method = "direct"
-        takes = method == "transcode" and not (tr.get("videoCodec") == "copy" and tr.get("audioCodec") == "copy")
+        # A transcode that converts nothing takes none (MSFP Media playing 2.6):
+        # video copy, or no video; audio copy, or no audio track.
+        takes = method == "transcode" and not ((tr.get("videoCodec") == "copy" or not cp.get("video")) and
+                                               (tr.get("audioCodec") == "copy" or not (audio or cp.get("codec"))))
         if purpose == "play" and takes and \
                 sum(1 for p in mine if p.get("takes") and p["purpose"] == "play") >= lim["transcodes"]:
             return 503, problem(503, "server-busy", "The server is busy; try again shortly"), sk
