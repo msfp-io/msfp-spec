@@ -439,6 +439,132 @@
               "sampleRate": 48000
             }
           ]
+        },
+        {
+          "id": "Mute",
+          "parts": 1,
+          "etag": "eMute",
+          "size": 5100000000,
+          "durationMs": 8160000,
+          "video": {
+            "codec": "h264",
+            "codecs": "avc1.640028",
+            "height": 1080,
+            "bitDepth": 8,
+            "colour": {
+              "primaries": 1,
+              "transfer": 1,
+              "matrix": 1
+            }
+          },
+          "audio": null
+        },
+        {
+          "id": "NoDepth",
+          "parts": 1,
+          "etag": "eNoDepth",
+          "size": 5100000000,
+          "durationMs": 8160000,
+          "video": {
+            "codec": "h264",
+            "codecs": "avc1.640028",
+            "height": 1080,
+            "colour": {
+              "primaries": 1,
+              "transfer": 1,
+              "matrix": 1
+            }
+          },
+          "audio": [
+            {
+              "id": "a1",
+              "codec": "aac",
+              "codecs": "mp4a.40.2",
+              "channels": 2,
+              "sampleRate": 48000,
+              "default": true
+            }
+          ]
+        },
+        {
+          "id": "NoCh",
+          "parts": 1,
+          "etag": "eNoCh",
+          "size": 5100000000,
+          "durationMs": 8160000,
+          "video": {
+            "codec": "h264",
+            "codecs": "avc1.640028",
+            "height": 1080,
+            "bitDepth": 8,
+            "colour": {
+              "primaries": 1,
+              "transfer": 1,
+              "matrix": 1
+            }
+          },
+          "audio": [
+            {
+              "id": "a1",
+              "codec": "aac",
+              "codecs": "mp4a.40.2",
+              "sampleRate": 48000
+            }
+          ]
+        },
+        {
+          "id": "NoHz",
+          "parts": 1,
+          "etag": "eNoHz",
+          "size": 5100000000,
+          "durationMs": 8160000,
+          "video": {
+            "codec": "h264",
+            "codecs": "avc1.640028",
+            "height": 1080,
+            "bitDepth": 8,
+            "colour": {
+              "primaries": 1,
+              "transfer": 1,
+              "matrix": 1
+            }
+          },
+          "audio": [
+            {
+              "id": "a1",
+              "codec": "aac",
+              "codecs": "mp4a.40.2",
+              "channels": 2
+            }
+          ]
+        },
+        {
+          "id": "Dur0",
+          "parts": 1,
+          "etag": "eDur0",
+          "size": 5100000000,
+          "durationMs": 0,
+          "video": {
+            "codec": "h264",
+            "codecs": "avc1.640028",
+            "height": 1080,
+            "bitDepth": 8,
+            "colour": {
+              "primaries": 1,
+              "transfer": 1,
+              "matrix": 1
+            }
+          },
+          "audio": [
+            {
+              "id": "a1",
+              "codec": "aac",
+              "codecs": "mp4a.40.2",
+              "channels": 2,
+              "sampleRate": 48000,
+              "default": true
+            }
+          ]
         }
       ],
       "movie/tmdb/949": [
