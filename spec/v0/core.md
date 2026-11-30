@@ -255,12 +255,14 @@ Cases, valid and not, are in
   | previews | `previews` | the viewer's server calls the owning server | [video](video.md#56-previews) |
   | lyrics | `lyrics` | the viewer's server calls the owning server | [music](music.md#6-lyrics) |
   | group-sync | `group-sync` | either of two members linked through the group, or of a server waiting to join and the member it asked | [groups](groups.md#81-group-sync) |
-  | group-push | `group-push` | a member calls the members it is linked with through the group | [groups](groups.md#82-group-push) |
+  | group-push | `group-push` | a member calls the members it is linked with through the group, and the maker, to a server waiting to join through it | [groups](groups.md#82-group-push) |
   | group-pair | `group-pair` | a member calls the member whose request it accepted, or that answered its own | [groups](groups.md#83-group-pair) |
   | group-join | `group-join` | a server paired with a group code's maker calls the maker | [groups](groups.md#84-group-join) |
 
   A call's path is its name, under the base; a part's calls are made
-  only while that part is on between the two (section 10.4).
+  only while that part is on between the two (section 10.4), except
+  `group-pair`, made before the two are paired
+  ([groups section 8.3](groups.md#83-group-pair)).
 
   The media is under the stream root, `<address><prefix>/api/v1/stream/`
   ([media](media.md#1-the-urls)).
