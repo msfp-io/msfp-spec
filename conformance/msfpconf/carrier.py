@@ -79,22 +79,16 @@ _ALWAYS = ("downloads", "downloadsPerDay", "downloadKbps", "scansPerDay")
 NO_LIMITS = {"streams": None, "downloads": 0, "downloadsPerDay": 0, "downloadKbps": 0, "scansPerDay": 0}
 
 
-def _int(v):
-    """An MSFP integer (core 2.3) of any size within 2^53, or None."""
-    return int_in(v, -2**53 + 1, 2**53 - 1)
-
-
 def keep_limits(o):
     """playback 5: what a caller keeps of limits (downloads, its daily cap
     and speed, scansPerDay 0 when absent; then offersDownloads and
-    offersScans), or None when it ignores the whole object. scanBytes is
-    no member of limits since proposal 17 (a scan's answer states it):
-    unknown, ignored whatever it holds."""
+    offersScans), or None when it ignores the whole object (one that isn't
+    an object). A member that isn't an integer, or is out of range, is
+    ignored alone (catalog 2). scanBytes is no member of limits since
+    proposal 17 (a scan's answer states it): unknown, ignored whatever it
+    holds."""
     if not isinstance(o, dict):
         return None
-    for f, _, _ in LIMITS:
-        if f in o and _int(o[f]) is None:
-            return None
     kept = {}
     for f, lo, hi in LIMITS:
         if f in o:

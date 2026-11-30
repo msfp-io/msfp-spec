@@ -163,9 +163,10 @@ func playbackLimitsCases() []playbackLimitsCase {
 		{"audioStreams at 1,000, audioTranscodes above it: ignored", `{"audioStreams":1000,"audioTranscodes":1001}`},
 		{"audioTranscodes above audioStreams: ignored", `{"audioStreams":1,"audioTranscodes":2}`},
 		{"unknown members ignored", `{"streams":2,"Downloads":5,"uploads":"x"}`},
-		{"a member as a string: the limits ignored", `{"streams":2,"downloads":"1"}`},
-		{"a member with a fraction: the limits ignored", `{"streams":2,"scansPerDay":1000.0}`},
-		{"a null member: the limits ignored", `{"streams":2,"downloadKbps":null}`},
+		{"a member as a string: ignored alone, the others kept", `{"streams":2,"downloads":"1"}`},
+		{"a member with a fraction: ignored alone, the others kept", `{"streams":2,"scansPerDay":1000.0}`},
+		{"a null member: ignored alone, the others kept", `{"streams":2,"downloadKbps":null}`},
+		{"a member as a string beside downloads: downloads still offered", `{"downloads":2,"downloadsPerDay":"10"}`},
 		{"limits that aren't an object: ignored", `[2,1]`},
 	}
 	var out []playbackLimitsCase
@@ -187,7 +188,7 @@ func playbackFile() v0PlaybackFile {
 			"For play, output is what the owning server starts, members as in MSFP Media's playing.json, and for a scan the scanBytes its answer states, before the playback it replaces.",
 			"progress and stop cases carry playback: the owning server's playback the id names (state started, active or ended; unknown: another pairing's or never given), its purpose, title and queue, when its play was answered (playedAt), the at of the latest report it has (lastAt). output: effect (recorded, recorded and ended, ended, ignored, unchanged), the state after, and what is recorded (paused when a progress says true).",
 			"answers: text is a play answer; asked is what the viewer's server asked (purpose, delivery) and knows, as in MSFP Media's playing.json; output is what it keeps, with scanBytes after progressSeconds for a scan alone: the answer's when an integer from 4 MiB to 1 GiB, else 4 MiB, 4,194,304 bytes (playback section 8). In the answer of a play, scanBytes is unknown, not kept.",
-			"limits: text is the limits object of a libraries answer; valid false: ignored whole; output is what the caller keeps, the new members 0 when absent, and whether it offers downloads and asks for scans (MSFP playback section 5). scanBytes is no member of limits since proposal 17.",
+			"limits: text is the limits object of a libraries answer; valid false: ignored whole (limits that aren't an object); a member that isn't an integer, or is out of range, is ignored alone; output is what the caller keeps, the new members 0 when absent, and whether it offers downloads and asks for scans (MSFP playback section 5). scanBytes is no member of limits since proposal 17.",
 		},
 		Context:    ctx,
 		Requests:   pbJudge(ctx, playbackRequestCases()),

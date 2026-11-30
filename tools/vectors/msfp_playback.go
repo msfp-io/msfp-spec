@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"msfp-media/tools/vectors/rules"
 )
 
@@ -23,8 +22,8 @@ type playbackKeptLimits struct {
 }
 
 // playbackKeepLimits reads the libraries answer's limits: a limits that
-// isn't an object, or one of whose known members isn't an integer, is
-// ignored whole (an error); a member out of range is ignored alone.
+// isn't an object is ignored whole (an error); a member that isn't an
+// integer, or is out of range, is ignored alone (catalog section 2).
 // scanBytes is no member of limits now (a scan's answer states it):
 // unknown, it is ignored whatever it holds.
 func playbackKeepLimits(raw []byte) ([]byte, error) {
@@ -44,10 +43,7 @@ func playbackKeepLimits(raw []byte) ([]byte, error) {
 			continue
 		}
 		n, ok := playbackInt(v)
-		if !ok {
-			return nil, fmt.Errorf("%s isn't an integer: limits ignored", k.name)
-		}
-		if n >= k.min && n <= k.max {
+		if ok && n >= k.min && n <= k.max {
 			got[k.name] = n
 		}
 	}

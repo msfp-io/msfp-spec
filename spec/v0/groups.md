@@ -650,7 +650,8 @@ newcomer that used `pair`.
   one, its day's count included. The `limits` member of `libraries` gives
   the most generous of the relations' limits: for each member, the
   largest value among the individual relation's limits and the pools, a
-  `bitrateKbps` of 0 (no cap) counting as the largest. Since a pool is
+  0 that means no limit counting as the largest (`bitrateKbps` and
+  `downloadKbps`, no cap; `downloadsPerDay`, no daily cap). Since a pool is
   shared, a peer may be refused (`409` `stream-limit-reached`) before
   reaching them. A
   server's own users are never refused for a peer.
@@ -729,8 +730,8 @@ sealed with HPKE); the codes' cases are in
    the order this server joined or made them; the first with room takes
    it.
 7. **The most generous limits** (section 9): the largest value of each
-   member across the relations, a `bitrateKbps` of 0 (no cap) counting
-   as the largest.
+   member across the relations, a 0 that means no limit (`bitrateKbps`,
+   `downloadKbps`, `downloadsPerDay`) counting as the largest.
 8. **Audio in a pool** (section 9): a pool keeps music's
    `audioStreams` and `audioTranscodes` apart; with them, an audio
    playback counts there only, as

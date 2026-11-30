@@ -46,11 +46,10 @@ class PartChecks(MediaChecks):
             kept = keep_limits(lim)
             if kept is None:
                 self.limits = None
-                raise Fail("a caller ignores the whole limits object (a member that isn't an integer, or not an "
-                           "object): %s" % dumps(lim).decode()[:200])
+                raise Fail("a caller ignores the whole limits object (not an object): %s" % dumps(lim).decode()[:200])
             dropped = [f for f in LIMIT_FIELDS if f in lim and kept.get(f) != lim[f]]
             if dropped:
-                raise Fail("out of range, a caller ignores them: %s (playback 5, music 5.1)" % ", ".join(
+                raise Fail("not integers or out of range, a caller ignores them: %s (catalog 2, playback 5, music 5.1)" % ", ".join(
                     "%s %r" % (f, lim[f]) for f in dropped))
             if "scanBytes" in lim:
                 self.note_default("playback 5", "limits carries scanBytes, which left limits with proposal 17 (a scan's "

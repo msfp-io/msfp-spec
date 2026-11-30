@@ -138,7 +138,10 @@ it. It sends `limits` only when `playback` is on between the two.
 | `scansPerDay` | integer | 0 to 1,000,000 | scans started in any 24 hours (section 8); 0: no scan access |
 
 Absent, `downloads`, `downloadsPerDay`, `downloadKbps` and `scansPerDay`
-are 0: no downloads, no scan access. The bytes one scan may read are not
+are 0: no downloads, no scan access. Absent, `streams`, `transcodes` and
+`bitrateKbps` state nothing: the caller doesn't take them for 0, offers
+playing as it would otherwise, and learns of a limit from the owning
+server's refusal (section 6). The bytes one scan may read are not
 a limit here: each scan's answer states them (`scanBytes`, section 2). A
 content part may add members:
 [music section 5.1](music.md#51-limits) adds `audioStreams` and
@@ -156,11 +159,9 @@ enforce limits sends none.
 
 What the caller keeps of `limits`:
 
-- a member that isn't an integer makes the caller ignore the whole
-  `limits` object, as
-  [listing section 2.2](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/listing.md#22-what-the-caller-keeps)
-  says of members of the wrong type;
-- a member out of its range is ignored alone, the others kept;
+- a `limits` that isn't an object is ignored;
+- a member that isn't an integer, or is out of its range, is ignored
+  alone, the others kept ([catalog section 2](catalog.md#2-libraries));
 - `transcodes` is bounded by `streams` only when `streams` is kept:
   with `streams` ignored or absent, `transcodes` is checked against 0 to
   1,000 alone. `audioTranscodes` and `audioStreams` likewise.
@@ -172,8 +173,9 @@ Test cases: `limits` in
 is shared by all its members ([groups section 9](groups.md#9-sharing-and-limits)),
 downloads and scans as streams. A peer linked through a group is sent the most generous of its relations'
 limits: for each member, the largest value among its relations (the
-individual relation's own limits and each group's pool), a
-`bitrateKbps` of 0 (no cap) counting as the largest. It may be refused
+individual relation's own limits and each group's pool), a 0 that means
+no limit counting as the largest (`bitrateKbps` and `downloadKbps`, no
+cap; `downloadsPerDay`, no daily cap). It may be refused
 (`409` `stream-limit-reached`) before reaching them, its pool being in
 use by others. A playback counts against exactly one pool: the first
 with room, the individual relation's own limits first, then its
@@ -510,8 +512,9 @@ items 18, 19 and 30 above read so. Choices of the writing:
 **The owner's decisions of 2026-11-29**, from a review of the specs:
 
 34. **The most generous limits** (section 5), for a peer linked through
-    a group: the largest value of each member across its relations, a
-    `bitrateKbps` of 0 (no cap) counting as the largest.
+    a group: the largest value of each member across its relations, a 0
+    that means no limit (`bitrateKbps`, `downloadKbps`,
+    `downloadsPerDay`) counting as the largest.
 35. **Pools are tried oldest group first** (section 5,
     [groups section 9](groups.md#9-sharing-and-limits)), in the order
     this server joined or made the groups; the first with room takes
