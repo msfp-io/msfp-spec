@@ -3,7 +3,32 @@ runs against it and must pass. It is built from spec/v0/, MSFP Media's text it c
 vectors (its keys are vectors/v0/keys.json's "a", "a2", "a3"; its
 playlists come from MSFP Media's vectors/v0/fetching.json, its subtitles,
 PGS and fonts from its video.json), and does
-only what the suite needs. Test code: never a server for real use."""
+only what the suite needs. Test code: never a server for real use.
+
+It began as MSFP Media's fake source (msfp-media,
+conformance/msfpmedia/fake.py), and imports the rules of the language
+both follow from it, kept there once: the baseline, the default audio,
+the cap, byte ranges, the master playlist, a local title's image, the
+operator's change (T9) and the titles it removes, the gone refusal and
+the lyrics answer. Its methods _copies, _gone, _baseline,
+_report_refusal, close and file_bytes are written as that one's. A rule
+of the language fixed in one fake is fixed in the other. They differ on
+purpose where the two suites test different things:
+
+- the carrier: this one is MSFP's (pairing, hello, keys, signed answers,
+  a state per peer: its playbacks, downloads, scans and the local
+  switch; 404 not-supported for a part not on; a browser's fetch
+  refused; the scan purpose, playback 8; 409 stream-limit-reached);
+  MSFP Media's is a product's API (a bearer token, its own paths and
+  limit refusal, plain http, one caller);
+- the capability list (MSFP Media playing 2.8): MSFP refuses it (400),
+  so this fake reads none, and has neither the Dolby Vision film nor the
+  copy whose listing leaves out facts that MSFP Media's needs for it;
+- the faults: each fake honours the faults its own self-test runs
+  (selftest.py's FAULTS, CHOICE and ALONE here); the gone faults are
+  honoured by both;
+- the titles: this one's carry kind and local (local for the peer's
+  switch, catalog 5), which _shown leaves out of the answer."""
 
 import hashlib
 import hmac
@@ -23,7 +48,8 @@ from msfpmedia import load_vectors
 from msfpmedia.copies import check_previews_request, media_type, token, video_key
 from msfpmedia.media import serves
 from msfpmedia.listing import Malformed, kind_of, list_titles
-from msfpmedia.fake import ts_playlist
+from msfpmedia.fake import (BAD, GONE, LYRICS, NF, byte_range, change_titles, default_audio, has_image, master_playlist,
+                            over_cap, problem, ts_playlist, within_baseline)
 from msfpmedia.playback import progress_seconds
 from msfpmedia.music import check_lyrics_request, check_queue_request, music_key
 
@@ -50,15 +76,7 @@ PICTURES = ("hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle")     # MSFP Medi
 TEXTS = ("subrip", "webvtt", "mov_text", "ttml", "ass", "ssa")
 
 
-def problem(status, typ, title, **extra):
-    d = {"type": typ, "title": title, "status": status}
-    d.update(extra)
-    return dumps(d) + b"\n"
-
-
-NF = problem(404, "not-found", "Not found")
-NS = problem(404, "not-supported", "Not supported")
-BAD = problem(400, "invalid-request", "Invalid request")
+NS = problem(404, "not-supported", "Not supported")       # MSFP's refusal of a part not on (core 10.3)
 
 
 class Peer:
@@ -165,6 +183,9 @@ class FakeServer:
                 if "container" in self.faults else copy("v_Mx1", 1080, "f603")]},
             "movie/local/q3Zp0Lw8": {"kind": "movie", "library": L0, "name": "Summer 2019", "year": 2019, "image": True,
                                      "local": True, "copies": [copy("h_1", 720, "loc1", duration=600000)]},
+            # Removed by the operator's change (T9), for the gone checks of image and previews (I4, PV4).
+            "movie/local/r7Kx2Mn4": {"kind": "movie", "library": L0, "name": "Winter 2020", "year": 2020, "image": True,
+                                     "local": True, "copies": [copy("h_2", 720, "loc2", previews=True, duration=600000)]},
             "series/tmdb/1399": {"kind": "series", "library": L1},
             "series/tmdb/1399/s1": {"kind": "season", "library": L1},
             "series/tmdb/1399/e63056": {"kind": "episode", "library": L1, "place": {"season": 1, "episode": 1},
@@ -181,8 +202,10 @@ class FakeServer:
                                                              "ids": {"mbreleasegroup": "0b000000-0000-4000-8000-0000000000ff"}},
             "artist/mb/0a000000-0000-4000-8000-000000000001": {"kind": "artist", "library": L2, "name": "Simon & Garfunkel"},
         }
-        for n, (name, lyr) in enumerate((("Bridge over Troubled Water", None), ("The Boxer", "synced"))):
-            c = {"id": "t_%d" % n, "durationMs": 308000, "mediaType": "audio/flac", "codec": "flac", "size": 2000000 + n,
+        # The third track is removed by the operator's change (T9), for the gone check of lyrics (MU5).
+        for n, (name, lyr) in enumerate((("Bridge over Troubled Water", None), ("The Boxer", "synced"), ("Cecilia", "plain"))):
+            c = {"id": "t_%d" % n, "durationMs": 308000, "mediaType": "audio/flac", "codec": "flac", "codecs": "fLaC",
+                 "size": 2000000 + n,
                  "etag": "tr%d" % n, "sampleRate": 44100, "bitDepth": 16, "channels": 2}
             if lyr:
                 c["lyrics"] = lyr
@@ -484,14 +507,7 @@ class FakeServer:
 
     def op_change(self):
         with self.lock:
-            self.seq += 1
-            self.titles["movie/tmdb/680"] = {"kind": "movie", "library": self.libraries[0]["id"], "copies": [
-                {"id": "v_680", "durationMs": 8340000, "mediaType": "video/matroska", "size": 1000000, "etag": "f680",
-                 "audioTracks": [{"id": "a0", "language": "en", "codec": "aac", "codecs": "mp4a.40.2"}]}]}
-            self.changes["movie/tmdb/680"] = self.seq
-            self.titles.pop("movie/tmdb/603", None)
-            self.gone.add("movie/tmdb/603")   # held for its peers, no longer: play answers gone
-            self.changes["movie/tmdb/603"] = self.seq
+            change_titles(self)
 
     def _local(self, on):
         with self.lock:
@@ -1039,7 +1055,7 @@ class FakeServer:
                           ("maxBitrateKbps", lambda v: is_int(v) and 1000 <= v <= 10000000 and v % 1000 == 0),
                           ("audioChannels", lambda v: is_int(v) and v in (2, 6, 8)),
                           ("burnSubtitle", lambda v: isinstance(v, str))):
-                if f == "burnSubtitle" and music_key(j.get("title")) == "track":
+                if f == "burnSubtitle" and mk == "track":
                     continue                # ignored on a track: nothing to burn it into (MSFP Media music 5)
                 if f in tr and not ok(tr[f]):
                     return "transcode." + f
@@ -1060,29 +1076,17 @@ class FakeServer:
             return "queue"
         return None
 
-    @staticmethod
-    def _within(cp, track):
-        """MSFP Media playing 2.7: the copy's video and the audio track playing are
-        within the baseline (H.264 up to High 4.1, 8-bit, progressive,
-        H.273 1/1/1; AAC-LC, at most 2 channels and 48 kHz)."""
-        v = cp.get("video")
-        if v:
-            m = re.fullmatch(r"avc[13]\.([0-9A-Fa-f]{2})[0-9A-Fa-f]{2}([0-9A-Fa-f]{2})", v.get("codecs") or "")
-            col = v.get("colour") or {}
-            if v.get("codec") != "h264" or not m or int(m.group(1), 16) not in (66, 77, 100) or \
-                    not 10 <= int(m.group(2), 16) <= 41 or v.get("bitDepth") != 8 or v.get("interlaced") or \
-                    (col.get("primaries"), col.get("transfer"), col.get("matrix")) != (1, 1, 1):
-                return False
-        return track is None or (track.get("codec") == "aac" and track.get("codecs") == "mp4a.40.2"
-                                 and 1 <= track.get("channels", 0) <= 2 and 1 <= track.get("sampleRate", 0) <= 48000)
+    _within = staticmethod(within_baseline)
 
-    @staticmethod
-    def _default_audio(cp, asked):
-        """MSFP Media playing 2.6: the track named, else the file's default audio (the
-        track marked default, else the first)."""
-        tracks = cp.get("audioTracks") or []
-        return next((a for a in tracks if a["id"] == asked), None) or next(
-            (a for a in tracks if a.get("default")), tracks[0] if tracks else None)
+    def _baseline(self, cp, audio, cap=0):
+        """The baseline's method (2.7): left unchanged only within it, and
+        within the cap."""
+        if "musicbaseline" in self.faults and not cp.get("video"):
+            return "remux"                  # the fault: a track's FLAC left as it is
+        under = not over_cap(cp, cap) or "baselinecap" in self.faults
+        return "remux" if self._within(cp, audio) and under else "transcode"
+
+    _default_audio = staticmethod(default_audio)
 
     def play(self, peer, j, on, sk):
         why = self.play_refusal(j, on)
@@ -1094,8 +1098,8 @@ class FakeServer:
         if {"play": lim["streams"], "download": lim["downloads"], "scan": lim["scansPerDay"]}[purpose] == 0:
             return 409, busy, sk
         copies = self._copies(t)
-        if t in self.gone and t not in self.titles and "nogone" not in self.faults:
-            return 404, problem(404, "gone", "No longer held"), sk
+        if self._gone(t, "nogone"):
+            return 404, GONE, sk
         if t not in self.titles or not copies or (self.titles[t]["library"] not in {x["id"] for x in self.libraries}):
             return 404, NF, sk
         if self.titles[t].get("local") and not peer.local:
@@ -1115,7 +1119,8 @@ class FakeServer:
         old = self.playbacks.get(j.get("replaces"))
         if not (old and old["peer"] is peer and old["live"] and old.get("kind") == "playback") or "replaces" in self.faults:
             old = None
-        mine = [p for p in self.playbacks.values() if p["peer"] is peer and p["live"] and p is not old]
+        mine = [p for p in self.playbacks.values()
+                if p["peer"] is peer and p["live"] and p.get("kind") == "playback" and p is not old]
         if purpose == "play" and len([p for p in mine if p["purpose"] == "play"]) >= lim["streams"] and "limits" not in self.faults:
             if "busystreams" in self.faults:     # the fault: past the streams, the transcode budget's 503 (step 5 skipped)
                 return 503, problem(503, "server-busy", "The server is busy; try again shortly"), sk
@@ -1148,32 +1153,28 @@ class FakeServer:
             return 400, BAD, sk
         if tr.get("videoCodec") == "copy" and "burnSubtitle" in tr and "burncopy" not in self.faults:
             return 409, target, sk
-        # A copied picture can't be brought within the cap: video copy above it
-        # is refused (MSFP Media playing 2.7), the transcode's own cap among
-        # step 6's; a durationMs of 0 is above any cap.
-        tcap = min([x for x in (j.get("maxBitrateKbps", 0), lim["bitrateKbps"], tr.get("maxBitrateKbps", 0)) if x] or [0])
-        if purpose == "play" and delivery == "transcode" and tr.get("videoCodec") == "copy" and cp.get("video") and tcap \
-                and (not cp["durationMs"] or cp["size"] * 8 / cp["durationMs"] > tcap):
-            return 409, target, sk
         audio = self._default_audio(cp, j.get("audioTrack"))
         if "defaultaudio" in self.faults and "audioTrack" not in j and len(cp.get("audioTracks") or []) > 1:
             audio = cp["audioTracks"][-1]
+        # Step 6's cap, for play only: the lowest non-zero of the request's and
+        # the pairing's; a transcode's own besides.
+        cap = min([x for x in (j.get("maxBitrateKbps", 0), lim["bitrateKbps"]) if x] or [0]) if purpose == "play" else 0
+        if delivery in ("file", "remux") and over_cap(cp, cap):
+            return 409, refused, sk         # bandwidth: the copy's overall rate above the cap (2.2 step 7)
+        tcap = min([x for x in (cap, tr.get("maxBitrateKbps", 0)) if x] or [0])
+        if purpose == "play" and delivery == "transcode" and tr.get("videoCodec") == "copy" and cp.get("video") \
+                and over_cap(cp, tcap):
+            return 409, target, sk          # a copied picture can't be brought within the cap (2.7)
         if delivery:
             method = {"file": "direct", "remux": "remux", "transcode": "transcode"}[delivery]
-            if delivery == "transcode" and tr.get("videoCodec") == "copy" and tr.get("audioCodec") == "copy":
-                method = "transcode"
         else:
-            # The baseline (MSFP Media playing 2.7): left unchanged only when within it.
-            # Within the cap too (2.7): the lowest non-zero of the request's and the pairing's (2.2 step 6).
-            cap = min([x for x in (j.get("maxBitrateKbps", 0), lim["bitrateKbps"]) if x] or [0])
-            under = not cap or cp["size"] * 8 / cp["durationMs"] <= cap or "baselinecap" in self.faults
-            method = "remux" if (self._within(cp, audio) and under) or "baselinecopy" in self.faults else "transcode"
+            method = "remux" if "baselinecopy" in self.faults else self._baseline(cp, audio, cap)
             if "baseline" in self.faults and "startPositionMs" in j and cp.get("parts", 1) < 2:
                 method = "direct"
         # A transcode that converts nothing takes none (MSFP Media playing 2.6):
         # video copy, or no video; audio copy, or no audio track.
         takes = method == "transcode" and not ((tr.get("videoCodec") == "copy" or not cp.get("video")) and
-                                               (tr.get("audioCodec") == "copy" or not (audio or cp.get("codec"))))
+                                               (tr.get("audioCodec") == "copy" or not audio))
         if purpose == "play" and takes and \
                 sum(1 for p in mine if p.get("takes") and p["purpose"] == "play") >= lim["transcodes"]:
             return 503, problem(503, "server-busy", "The server is busy; try again shortly"), sk
@@ -1187,7 +1188,7 @@ class FakeServer:
         if "urls" in self.faults:
             out["stream"] = {"url": self.address + "/api/v1/stream/" + ticket + "/" + (
                 "file" if proto == "file" else "master.m3u8"), "protocol": proto}
-        if audio:
+        if audio and audio.get("id"):     # a track's copy is its own audio, with no track ID
             out["audioTrack"] = audio["id"]
         # Audio renditions when asked and served as HLS (MSFP Media playing 2.3).
         out["audioRenditions"] = proto == "hls" and j.get("audioRenditions") is True
@@ -1195,7 +1196,7 @@ class FakeServer:
         if purpose == "scan":
             out["scanBytes"] = self.scan_bytes
         served, fonts = [], 0
-        if video_key(t) and delivery != "file":
+        if video_key(t) and proto != "file":
             # MSFP Media video 5.4's table, a must for the formats it lists.
             for x in subs:
                 if x["format"] in PICTURES:
@@ -1209,7 +1210,7 @@ class FakeServer:
             if any(x["format"] in ("ass", "ssa") for x in subs):
                 fonts = out["fontCount"] = 1
         queue = []
-        for n, e in enumerate(j.get("queue") or []):
+        for e in j.get("queue") or []:
             qc = self._copies(e["title"])
             if not qc:
                 queue.append(None)
@@ -1242,7 +1243,7 @@ class FakeServer:
         self.tickets[ticket] = pid
         return 200, dumps(out), sk
 
-    def _report_refusal(self, j, call):
+    def _report_refusal(self, j):
         pid = j.get("id")
         if not isinstance(pid, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", pid):
             return True
@@ -1258,7 +1259,7 @@ class FakeServer:
         return False
 
     def progress(self, peer, j, on, sk):
-        if self._report_refusal(j, "progress"):
+        if self._report_refusal(j):
             return 400, BAD, sk
         if "paused" in j and not isinstance(j["paused"], bool) and "pausedtype" not in self.faults:
             return 400, BAD, sk     # MSFP Media playing 3: paused is a boolean
@@ -1271,7 +1272,7 @@ class FakeServer:
         return 200, b"{}", sk
 
     def stop(self, peer, j, on, sk):
-        if self._report_refusal(j, "stop"):
+        if self._report_refusal(j):
             return 400, BAD, sk
         p = self.playbacks.get(j["id"])
         if p and p["peer"] is peer:
@@ -1290,11 +1291,19 @@ class FakeServer:
         self.tickets[ticket] = pid
         return ticket
 
+    def _gone(self, key, fault):
+        """MSFP Media base 4: a title it held for its peers and no longer holds
+        is answered gone, on play, image, previews and lyrics (the fault:
+        not-found instead)."""
+        return key in self.gone and key not in self.titles and fault not in self.faults
+
     def previews(self, peer, j, on, sk):
         if "video" not in on:
             return 404, NS, sk
         if check_previews_request(j):
             return 400, BAD, sk
+        if self._gone(j["title"], "nogonepreviews"):
+            return 404, GONE, sk
         cp = next((c for c in self._copies(j["title"]) if c["id"] == j["versionId"]), None)
         if cp is None or not cp.get("previewLayout"):
             return 404, NF, sk
@@ -1307,8 +1316,9 @@ class FakeServer:
             return 404, NS, sk
         if not isinstance(j, dict) or not isinstance(j.get("title"), str):
             return 400, BAD, sk
-        t = self.titles.get(j["title"])
-        if not t or not t.get("local") or not peer.local or t.get("image") is not True:
+        if self._gone(j["title"], "nogoneimage"):
+            return 404, GONE, sk
+        if not peer.local or not has_image(j["title"], self.titles.get(j["title"])):
             return 404, NF, sk
         return 200, dumps({"ticket": self._ticket(peer, "image")}), sk
 
@@ -1317,25 +1327,17 @@ class FakeServer:
             return 404, NS, sk
         if check_lyrics_request(j):
             return 400, BAD, sk
+        if self._gone(j["title"], "nogonelyrics"):
+            return 404, GONE, sk
         cp = next((c for c in self._copies(j["title"]) if c["id"] == j["versionId"]), None)
         if cp is None or cp.get("lyrics") not in ("plain", "synced"):
             return 404, NF, sk
-        return 200, dumps({"structuredLyrics": [{"lang": "en", "synced": True, "line": [
-            {"start": 0, "value": "I am just a poor boy"}, {"start": 4000, "value": ""}]}]}), sk
+        return 200, LYRICS, sk
 
     # ---- media (MSFP Media fetching 2, 3, 4.2; MSFP Media video 6) ----------------------------------------------------------
 
     def _master(self, p):
-        lines = ["#EXTM3U", "#EXT-X-VERSION:7", "#EXT-X-INDEPENDENT-SEGMENTS"]
-        audio = p["copy"]["audioTracks"] if p.get("renditions") else []
-        for i, a in enumerate(audio):
-            lines.append('#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="%s",%sDEFAULT=%s,AUTOSELECT=YES,%sURI="%s.m3u8"' % (
-                a["id"], 'LANGUAGE="%s",' % a["language"] if a.get("language") else "", "YES" if i == 0 else "NO",
-                'CHANNELS="%d",' % a["channels"] if a.get("channels") else "", a["id"]))
-        lines.append('#EXT-X-STREAM-INF:BANDWIDTH=5000000,CODECS="avc1.640028,mp4a.40.2",RESOLUTION=1920x1080%s' % (
-            ',AUDIO="audio"' if audio else ""))
-        lines.append("v0.m3u8")
-        return ("\n".join(lines) + "\n").encode()
+        return master_playlist(p)
 
     def handle_get(self, h, head=False):
         u = urllib.parse.urlsplit(h.path)
@@ -1369,7 +1371,7 @@ class FakeServer:
             return self.send(h, 404, b"")
         q = re.fullmatch(r"queue/([0-9]+)/(.+)", name)
         if q:
-            name, proto = q.group(2), p["queueProto"][int(q.group(1))]
+            name = q.group(2)
         vec = {c["name"]: c for c in self.media["hls"]}
         body, ctype, ranged = None, "application/octet-stream", False
         m = re.fullmatch(r"(subtitles|ass|pictures)/(s[0-9]+)/(0|[1-9][0-9]{0,3}|whole)", name)
@@ -1414,23 +1416,10 @@ class FakeServer:
         self.send(h, 200, body, ctype=ctype)
 
     def _range(self, rng, total):
-        """MSFP Media fetching 2.1: (start, end) of one well-formed, satisfiable Range, or None (416)."""
-        if len(rng) != 1:
-            return None
-        r0 = rng[0].split(",")[0] if "range" in self.faults else rng[0]
-        m = re.fullmatch(r"bytes=([0-9]{1,15})-([0-9]{1,15})?|bytes=-([0-9]{1,15})", r0)
-        if not m:
-            return None
-        if m.group(3) is not None:
-            cnt = int(m.group(3))
-            if cnt < 1 or total == 0:
-                return None
-            return max(total - cnt, 0), total - 1
-        start = int(m.group(1))
-        end = int(m.group(2)) if m.group(2) is not None else total - 1
-        if (m.group(2) is not None and start > end) or start >= total:
-            return None
-        return start, min(end, total - 1)
+        """MSFP Media fetching 2.1 (byte_range); the fault range: the first of several ranges served."""
+        if "range" in self.faults and len(rng) == 1:
+            rng = [rng[0].split(",")[0]]
+        return byte_range(rng, total)
 
     def _file(self, h, p):
         """MSFP Media fetching 3.2: the copy as it is, by ranges, with its ETag; a scan's

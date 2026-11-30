@@ -380,7 +380,11 @@ its member's keys (its member ID, or one a kept `rotated` moved it to,
 groups 3.2). Then it runs the whole suite, over HTTPS both ways, against an
 in-process fake version 0 server (`msfpconf/fake.py`, built from the
 specification and the vectors, with the self-test as its operator):
-every check must pass.
+every check must pass. The fake began as msfp-media's fake source
+(`conformance/msfpmedia/fake.py`) and imports from it the rules of the
+language both follow, kept there once; the comment at the top of each
+says where the two differ on purpose (the carrier, the capability list,
+the faults).
 
 Then it runs again with deliberate faults in the fake, and the checks
 aimed at each fault must fail. The faults (`FAULTS`, `CHOICE` and
