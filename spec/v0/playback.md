@@ -142,7 +142,9 @@ are 0: no downloads, no scan access. The bytes one scan may read are not
 a limit here: each scan's answer states them (`scanBytes`, section 2). A
 content part may add members:
 [music section 5.1](music.md#51-limits) adds `audioStreams` and
-`audioTranscodes`, in the same bounds as `streams` and `transcodes`.
+`audioTranscodes`, in the same bounds as `streams` and `transcodes`;
+with `audioStreams`, an audio playback counts there only, never in
+`streams` (and `audioStreams` 0 refuses music whatever `streams` says).
 
 The caller uses the limits only to avoid offering its people what the
 owning server would refuse: it shows Download (section 7) only for a
@@ -169,10 +171,13 @@ Test cases: `limits` in
 **Shared limits.** Limits may be shared with other peers: a group's pool
 is shared by all its members ([groups section 9](groups.md#9-sharing-and-limits)),
 downloads and scans as streams. A peer linked through a group is sent the most generous of its relations'
-limits, and may be refused (`409` `stream-limit-reached`) before reaching
-them, its pool being in use by others. A playback counts against exactly
-one pool: the first with room, the individual relation's own limits
-first. A day's counts (`downloadsPerDay`, `scansPerDay`) are kept in the
+limits: for each member, the largest value among its relations (the
+individual relation's own limits and each group's pool), a
+`bitrateKbps` of 0 (no cap) counting as the largest. It may be refused
+(`409` `stream-limit-reached`) before reaching them, its pool being in
+use by others. A playback counts against exactly one pool: the first
+with room, the individual relation's own limits first, then its
+groups' pools, oldest group first (groups section 9). A day's counts (`downloadsPerDay`, `scansPerDay`) are kept in the
 pool the playback counted against.
 
 ## 6. What the owning server enforces
@@ -478,8 +483,11 @@ form, to be confirmed:
 30. **A `range` that is a token not of its list** gets `409`
     `delivery-refused`, as an unknown `delivery` does, since it names
     what to serve (section 2.7).
-31. **A transcode of a track with audio `copy`** still counts as a
-    transcode: the rule that frees one is for video `copy` (section 2.6).
+31. ~~**A transcode of a track with audio `copy`** still counts as a
+    transcode~~ Superseded by the owner's decision of 2026-11-29: a
+    transcode that converts nothing, an audio-only copy with `audioCodec`
+    `copy` among them, takes no transcode
+    ([playing section 2.6](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/playing.md#26-choosing-the-copy-and-the-tracks)).
 
 **Proposal 19** (adopted 2026-11-26, [MSFP Media](../../proposals/0019-msfp-media.md)):
 the language of this part moved to MSFP Media's playing; this part keeps
@@ -498,3 +506,16 @@ items 18, 19 and 30 above read so. Choices of the writing:
 33. **A scan's idle limit** is counted on media requests alone, since
     a scan has no `progress` (section 8). Settled 2026-11-27: still twice
     `progressSeconds`, though a scan sends no `progress`.
+
+**The owner's decisions of 2026-11-29**, from a review of the specs:
+
+34. **The most generous limits** (section 5), for a peer linked through
+    a group: the largest value of each member across its relations, a
+    `bitrateKbps` of 0 (no cap) counting as the largest.
+35. **Pools are tried oldest group first** (section 5,
+    [groups section 9](groups.md#9-sharing-and-limits)), in the order
+    this server joined or made the groups; the first with room takes
+    the playback.
+36. **Audio counts apart** with `audioStreams` (section 5,
+    [music section 5.1](music.md#51-limits)): only there, never in
+    `streams`; `audioStreams` 0 refuses music whatever `streams` says.

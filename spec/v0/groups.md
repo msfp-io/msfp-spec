@@ -633,7 +633,10 @@ newcomer that used `pair`.
   - counts, for the whole group together: `streams` and `transcodes`,
     `downloads` at once, and the day's `downloadsPerDay` and
     `scansPerDay` (and the members a content part adds, such as music's
-    `audioStreams` and `audioTranscodes`);
+    `audioStreams` and `audioTranscodes`, which the pool keeps apart:
+    with them, an audio playback counts in the pool's `audioStreams`
+    only, never in its `streams`,
+    [music section 5.1](music.md#51-limits));
   - caps, for each playback counted in the pool: `bitrateKbps`,
     `downloadKbps` for each download, and its own scan cap for each scan
     (4 MiB to 1 GiB), which the scan's answer states as `scanBytes`
@@ -642,10 +645,14 @@ newcomer that used `pair`.
   Downloads and scans are off for a group (0) unless the member allows
   them. A playback counts against the **first pool with room** for its
   purpose: the individual relation's own limits first, then its groups'
-  pools; it is refused only when all are full, and counts against exactly
+  pools, oldest group first (in the order this server joined or made
+  them); it is refused only when all are full, and counts against exactly
   one, its day's count included. The `limits` member of `libraries` gives
-  the most generous relation's limits; since a pool is shared, a peer may
-  be refused (`409` `stream-limit-reached`) before reaching them. A
+  the most generous of the relations' limits: for each member, the
+  largest value among the individual relation's limits and the pools, a
+  `bitrateKbps` of 0 (no cap) counting as the largest. Since a pool is
+  shared, a peer may be refused (`409` `stream-limit-reached`) before
+  reaching them. A
   server's own users are never refused for a peer.
 
 ## 10. What members see
@@ -714,3 +721,17 @@ sealed with HPKE); the codes' cases are in
 5. **A pool's own scan cap** (section 9), stated as `scanBytes` in the
    scan's answer, since only the owning server knows which pool counted
    the scan.
+
+**The owner's decisions of 2026-11-29**, from a review of the specs:
+
+6. **Pools in order** (section 9): a playback tries the individual
+   relation's own limits, then its groups' pools oldest group first, in
+   the order this server joined or made them; the first with room takes
+   it.
+7. **The most generous limits** (section 9): the largest value of each
+   member across the relations, a `bitrateKbps` of 0 (no cap) counting
+   as the largest.
+8. **Audio in a pool** (section 9): a pool keeps music's
+   `audioStreams` and `audioTranscodes` apart; with them, an audio
+   playback counts there only, as
+   [music section 5.1](music.md#51-limits) says.

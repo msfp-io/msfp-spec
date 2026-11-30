@@ -86,15 +86,24 @@ server may count audio separately; it says so with two members of
 | `audioStreams` | integer | 0 to 1,000 | audio playbacks at the same time |
 | `audioTranscodes` | integer | 0 to `audioStreams` | of those, how many may be transcoded |
 
-Absent: audio counts in `streams` and `transcodes`.
+With `audioStreams`, an audio playback counts there only, never in
+`streams`, and its transcode in `audioTranscodes`, never in
+`transcodes`: `audioStreams` 0 refuses every audio `play` of purpose
+`play` (`409` `stream-limit-reached`,
+[MSFP Media's playing, section 2.2](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/playing.md#22-what-the-source-does),
+step 2), whatever `streams` says, and `streams` 0 refuses none of them.
+Absent: audio counts in `streams` and `transcodes`, as video does. A
+group's pool keeps the audio members apart in the same way
+([groups section 9](groups.md#9-sharing-and-limits)).
 
 ### 5.2 The queue
 
 The queue is that of
 [MSFP Media's music, section 5.2](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/music.md#52-the-queue).
-The playback, queue included, counts once against `streams` (and
-`audioStreams`), and once against `transcodes` (and `audioTranscodes`)
-when any of its tracks is converted.
+The playback, queue included, counts once: against `audioStreams`
+when the owning server sends it, else against `streams`; and, when any
+of its tracks is converted, once against `audioTranscodes`, else
+against `transcodes` (section 5.1).
 
 ## 6. Lyrics
 
@@ -128,4 +137,7 @@ but one, which goes with the limits of section 5.1:
 
 - **Limits**: `audioTranscodes` ranges from 0 to `audioStreams`, as
   `transcodes` to `streams`; absent, audio counts in `transcodes` too,
-  not only in `streams`.
+  not only in `streams`. The owner's decision of 2026-11-29: with
+  `audioStreams`, an audio playback counts there only, never in
+  `streams`, and `audioStreams` 0 refuses music whatever `streams` says
+  (section 5.1); a group's pool keeps the audio members apart.

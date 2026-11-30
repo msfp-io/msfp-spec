@@ -192,7 +192,7 @@ base64url, as the views give them). Each one may also fail with
 | `SetGroupShows(id, []HiddenLibrary)` | what the group shows here, one choice for the whole group: everything its members offer this server, but these (`{Member, Library}`: a member ID and its library's public ID); each member linked through it is read again soon | |
 | `GroupShows(id)` | `GroupShowsView{Members}`: each member (`GroupMemberShows{Member, Name, Peer, Libraries}`, `Peer` empty when not linked) with its libraries offered here (`ShownLibrary{ID, Name, Shown}`) | |
 | `GroupsCutBy(peer)` | `[]GroupRef{ID, Name}`: the groups that ending this pairing would leave with no way in, for the panel to say before it ends ([groups 6](../spec/v0/groups.md#6-passing-the-list-on)) | |
-| `SetGroupPool(id, Limits)` | the pool this server lends the group: streams, transcodes and a bitrate cap shared by all its members; a playback counts against the first pool with room (the link's own limits first) | `InvalidLimits` |
+| `SetGroupPool(id, Limits)` | the pool this server lends the group: streams, transcodes and a bitrate cap shared by all its members; a playback counts against the first pool with room (the link's own limits first, then its groups' pools, oldest group first: in the order this server joined or made them, [groups 9](../spec/v0/groups.md#9-sharing-and-limits)) | `InvalidLimits` |
 
 **Catalog and playbacks here.**
 

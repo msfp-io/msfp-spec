@@ -70,7 +70,7 @@ MSFP adds two members to the answer:
 | Field | Type | Content |
 |-------|------|---------|
 | `name` | string, optional | the receiver's name now, for the caller's menu |
-| `limits` | limits object, optional | sent only when `playback` is on between the two servers: what the caller may use of the receiver at once ([playback section 5](playback.md#5-limits)) |
+| `limits` | limits object, optional | sent only when `playback` is on between the two servers: what the caller may use of the receiver at once, for a peer linked through a group the most generous of its relations' ([playback section 5](playback.md#5-limits)) |
 
 What the caller keeps of them:
 
