@@ -74,6 +74,8 @@ FAULTS = {
     "groupforged": ["GR13"],        # a group event whose signature doesn't verify kept (groups 3.2)
     "mailforged": ["GM3"],          # a mail whose signature doesn't verify kept (groups 5)
     "checkpointhave": ["GR18"],     # group-sync honours have for a caller on another checkpoint (groups 3.7, 8.1)
+    "cursorignored": ["GR19"],      # group-sync's after ignored: the first page again (groups 8.1)
+    "cursorstrict": ["GR20"],       # an after the server never gave refused, not answered as without it (groups 8.1)
     "summary": ["T1"],              # a film with the title summary video 0 removed (MSFP Media video 3.2)
     "etag": ["PB18"],               # a download's answer whose etag isn't the catalog's (MSFP Media playing 2.3)
     "head": ["M4", "F4"],           # HEAD on media answered 404, not 405 (MSFP Media fetching 2.2)
@@ -140,18 +142,25 @@ CHOICE = {
 }
 
 
+# Checks that read what another leaves, and skip when it fails: a fault
+# aimed at the first is kept from a run with one aimed at the second.
+READS = {"M3": ["M2"]}     # the first segment, of the media playlist M2 reads
+
+
 def fault_runs(faults):
-    """The faults in runs where no two aim at the same check: a check aimed
-    at two faults of one run could fail from either, and the other would
-    be proven by nothing. As few runs as the most shared check needs, each
-    fault put in the smallest run it fits, so the runs stay even."""
+    """The faults in runs where no two aim at the same check (or at a check
+    and one it reads, READS): a check aimed at two faults of one run could
+    fail from either, and the other would be proven by nothing. As few runs
+    as the most shared check needs, each fault put in the smallest run it
+    fits, so the runs stay even."""
+    reach = {f: set(ids) | {r for cid in ids for r in READS.get(cid, [])} for f, ids in faults.items()}
     share = {}
-    for ids in faults.values():
+    for ids in reach.values():
         for cid in ids:
             share[cid] = share.get(cid, 0) + 1
     runs = [{} for _ in range(max(share.values() or [1]))]
     for f, ids in faults.items():
-        fits = [r for r in runs if not any(set(ids) & set(x) for x in r.values())]
+        fits = [r for r in runs if not any(reach[f] & reach[x] for x in r)]
         if not fits:
             runs.append({})
             fits = runs[-1:]

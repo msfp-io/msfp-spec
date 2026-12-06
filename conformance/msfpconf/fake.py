@@ -73,6 +73,7 @@ JPEG = (b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00"
 
 
 PICTURES = ("hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle")     # MSFP Media video 5.4's table
+SYNC_PAGE = 2       # events per group-sync answer: small, so that the suite pages (groups 8.1 says at most 500)
 TEXTS = ("subrip", "webvtt", "mov_text", "ttml", "ass", "ssa")
 
 
@@ -395,12 +396,28 @@ class FakeServer:
             # copy's, and gets every event from line 0 (groups 3.7, 8.1).
             if isinstance(j.get("checkpoint"), str) and "checkpointhave" not in self.faults:
                 have = {}
-            out = sorted((((p["member"], p["seq"]), e) for p, e in g["events"].values()
+            out = sorted((((p["member"], p["seq"], i), e) for i, (p, e) in g["events"].items()
                           if p["seq"] > (have.get(p["member"]) if is_int(have.get(p["member"])) else 0)),
-                         key=lambda x: x[0])     # an equivocation has two of one (member, seq)
+                         key=lambda x: x[0])     # an equivocation has two of one (member, seq): by ID
+            # Pages of SYNC_PAGE, going on from after: next names the last
+            # event sent, member.seq.ID, so that nothing is kept between
+            # calls; an after not of that form is answered as without it.
+            after = j.get("after")
+            if "cursorstrict" in self.faults and after is not None:
+                if not (isinstance(after, str) and re.fullmatch(r"[A-Za-z0-9_-]+\.[0-9]+\.[A-Za-z0-9_-]+", after)):
+                    return 400, problem(400, "invalid-request", "Invalid request"), sk
+            m = re.fullmatch(r"([A-Za-z0-9_-]+)\.([0-9]+)\.([A-Za-z0-9_-]+)", after) if isinstance(after, str) else None
+            if m and "cursorignored" not in self.faults:
+                pos = (m.group(1), int(m.group(2)), m.group(3))
+                out = [x for x in out if x[0] > pos]
+            more = len(out) > SYNC_PAGE
+            out = out[:SYNC_PAGE]
             known = set(j.get("mail") or []) if isinstance(j.get("mail"), list) else set()
             mail = [m for i, (_, m) in g["mail"].items() if i not in known]
-            return 200, dumps({"events": [e for _, e in out], "mail": mail, "have": self._have(), "more": False}), sk
+            ans = {"events": [e for _, e in out], "mail": mail, "have": self._have(), "more": more}
+            if more:
+                ans["next"] = "%s.%d.%s" % out[-1][0]
+            return 200, dumps(ans), sk
         for env in (j.get("events") or [])[:500]:
             try:
                 eid, p, _ = read_envelope(env, g["id"])

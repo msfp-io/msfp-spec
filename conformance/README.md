@@ -157,7 +157,7 @@ They are marked `[operator]`:
 | stop sharing local titles with the suite, then share them again (with `--watch-local SECONDS`) | T12 |
 | play one of the suite's films, pause it at once, stop it after the given time (with `--watch-pause SECONDS`) | VW1 to VW5 |
 | accept the second pairing (with `--code2`) | UP2, UP3 |
-| accept the suite's join of the group (with `--group-code`) | GR8 to GR18, GM |
+| accept the suite's join of the group (with `--group-code`) | GR8 to GR20, GM |
 | name the suite an admin of that group | GM1 to GM8 |
 | accept the request of "MSFP conformance suite, second" in that group | GM5 to GM8 |
 | confirm the suite's pending key rotation | K11 |
@@ -200,7 +200,7 @@ its own test server this way.
 | Option | What it does |
 |--------|--------------|
 | `--code2 CODE` | P11: a second live code from the known key gets the signed `409` with no body; then UP1 to UP4: a second pairing, as a server that can't be called (`inbound: false`, an address `https://msfp-<26>.invalid`), accepted by the operator, ended with `hello` `ended` |
-| `--group-code CODE` | GR1 to GR18 and GM1 to GM8: a code of a group the server's operator made, of the same server as `--code`, with 2 uses or more (GR7 needs one left). The suite, already paired, joins through `group-join`; the operator accepts; then the list, `group-sync`, `group-push`, the mail and `group-pair` (GM), and leaving are checked |
+| `--group-code CODE` | GR1 to GR20 and GM1 to GM8: a code of a group the server's operator made, of the same server as `--code`, with 2 uses or more (GR7 needs one left). The suite, already paired, joins through `group-join`; the operator accepts; then the list, `group-sync`, `group-push`, the mail and `group-pair` (GM), and leaving are checked |
 | `--load` | R1 and R2: a burst of `--load-count` (1,000) calls over 32 connections, expecting a signed `429` `rate-limited` (or `503` `server-busy`) with `retryAfter`, then calls passing again. Unsigned `404`, `429` and `503` are a limit by network address, allowed; any other answer (a `500`, a signed answer that isn't a limit's) fails R1. A burst that meets no limit is a SKIP unless it was big and fast (1,000 calls at 300 a second or more) |
 | `--watch-local SECONDS` | T12: the operator stops sharing `local` titles with the suite, then shares them again; each time the titles follow, with a whole reading (catalog 5) |
 | `--end` | E1 and E2: ends the pairing with `hello` `ended`. Without it, the pairing stays: remove the peer on the server afterwards |
@@ -244,7 +244,7 @@ The run goes in this order; the counts are the checks in each group.
 | Q | 4 | MSFP Media listing 2, 3; core 6.4; video 5.5 | the server as a reader of the suite's catalog: its calls well signed, its `titles` requests, following `next`; no `previews` call nor sheet fetched while it reads (the suite's copies carry a `previewLayout`) |
 | VW | 5 | MSFP Media playing 2 to 5; playback 2 to 4; core 6.4 | (`--watch-pause`) the server as a viewer of the suite's films: its `play` well signed and formed (no capability list, a `replaces` of a playback ID's form), the playback kept while paused (within the idle limit, twice the answer's `progressSeconds`), the pause reported at once with `paused` `true` (a `progress` within 60 s), `stop` at the end, reports no more often than every 45 s but at one change of `paused` (the run pauses once: further flips closer than 45 s fail VW5) |
 | R | 2 | core 8.3 | (`--load`) a signed `429` or `503` with `retryAfter`, then calls passing again; a `500` or another answer under load fails R1 |
-| GR | 18 | groups 2, 3, 6 to 8 | (`--group-code`) groups: the group code; `group-sync` from a non-member and about an unknown group (a `404`, plain or signed: see the notes); `group-join` with a wrong proof, an unknown code (signed `404`s), the code (`200` `{}`), again (`409`); accepted, the list pushed (`founded`, the suite's `joined`, every envelope well signed); `group-sync` (every event, `seq` order, `have`; nothing more with a full `have`; every event again when the caller names a checkpoint the server doesn't select, GR18); the suite's `profile` and an unknown type kept; a forged signature, a date 10 minutes ahead, another group's event and a payload over 4,096 bytes not kept; `left`, then a `404` (GR17 runs after GM) |
+| GR | 20 | groups 2, 3, 6 to 8 | (`--group-code`) groups: the group code; `group-sync` from a non-member and about an unknown group (a `404`, plain or signed: see the notes); `group-join` with a wrong proof, an unknown code (signed `404`s), the code (`200` `{}`), again (`409`); accepted, the list pushed (`founded`, the suite's `joined`, every envelope well signed); `group-sync` (every event, `seq` order, `have`; nothing more with a full `have`; every event again when the caller names a checkpoint the server doesn't select, GR18; its pages: `next` whenever `more` is `true`, at most 256 characters, the caller's `after` going on after the last event sent, `state` on the first page only, GR19; an `after` the server never gave answered as without it, GR20); the suite's `profile` and an unknown type kept; a forged signature, a date 10 minutes ahead, another group's event and a payload over 4,096 bytes not kept; `left`, then a `404` (GR17 runs after GM) |
 | GM | 8 | groups 4, 5, 8.3 | (`--group-code`) the mail: named admin, the suite signs `joined` for a second identity N of its own that can't be called, and N its `profile`; N's request, sealed with HPKE to the server's `encryptionKey`, no name, kept; accepted, the server's answer, signed, sealed to N, opened, with its address and no name; N's `group-pair` with it (signed `200`, no name), the same again (`409`), N's `hello`; a mail with a forged signature and an expired one not kept |
 | UP | 4 | core 7.5, 9.1, 7.4 | (`--code2`) a pairing as a server that can't be called |
 | K | 11 | core 9.3, 9.4, 12 | the suite's own key: a rotation not matching the commitment (`409`), bad `rotate` and `revoke` bodies (`400`), revocation and suspension (only `rotate` and `revoke` answered), a rotation to the committed key lifting it, a statement with `-`, the previous key heard for 10 minutes, a repeated rotation, `202` `pending` without a commitment, the operator's confirmation |
@@ -255,8 +255,8 @@ The run goes in this order; the counts are the checks in each group.
 | E | 2 | core 7.4 | (`--end`) `hello` `ended`, then the unsigned `404` |
 | A | 2 | core 6.6, 8.2 | every answer that had to be signed was, and every signed refusal is a problem document |
 
-That is 186 checks in all, with `--code2`, `--group-code`, `--load` and
-`--end`, and 192 with `--watch-local` and `--watch-pause` too. A server that doesn't answer
+That is 188 checks in all, with `--code2`, `--group-code`, `--load` and
+`--end`, and 194 with `--watch-local` and `--watch-pause` too. A server that doesn't answer
 at its address at all gets one failed S0, and nothing else runs.
 
 Every signed answer is also read as I-JSON and checked for `null`; a
@@ -429,11 +429,14 @@ aimed at each fault must fail. The faults (`FAULTS`, `CHOICE` and
   paused, a pause without `paused`, `paused` flipped every 10 seconds
   with the viewer doing nothing (VW5), every copy's previews fetched
   while reading a catalog, a group event and a mail with a forged
-  signature kept, a name in the mail and in `group-pair`.
+  signature kept, a name in the mail and in `group-pair`,
+  `group-sync`'s `after` ignored, an `after` the server never gave
+  refused.
 
 No fault hides another behind one check: the faults run in groups where
-no two aim at the same check (`fault_runs`: as few runs as the most
-shared check needs, the runs kept even), the faults of choice and of a
+no two aim at the same check, nor at a check and one it reads (`READS`:
+M3 reads the playlist M2 checks, and skips when M2 fails) (`fault_runs`:
+as few runs as the most shared check needs, the runs kept even), the faults of choice and of a
 viewer's reports (`CHOICE`, since playing another copy or a silent
 viewer would change what the other runs see) in groups of their own,
 and `forcepaired` and `flippaused` (`ALONE`: the first changes the
@@ -441,7 +444,8 @@ pairing itself, the second would put `paused` back in the reports
 `nopaused` leaves it out of) each alone.
 Each run prints its faults and whether every aimed check failed.
 `--faults-alone` runs each fault in a run of its own. The fake founds a
-group and makes its code, for the group checks.
+group and makes its code, for the group checks; its `group-sync` answers
+in pages of 2 events, so that the suite's paging is run.
 
 ## License
 

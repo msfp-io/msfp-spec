@@ -183,6 +183,38 @@ class GroupChecks:
             raise Fail("group-sync's answer has no have object (groups 8.1)")
         return h, a
 
+    def sync_pages(self, gid, body, limit=50):
+        """group-sync, going on while more is true (groups 8.1): the request
+        again with after set to the answer's next. The answers, until more
+        is false, an answer isn't a signed 200 or has no usable next, an
+        answer repeats an event, or limit pages. The checks of the paging
+        itself are GR19's and GR20's; here, a reader of the whole list."""
+        answers, seen = [], set()
+        req = dict(body)
+        while len(answers) < limit:
+            a = self.group_call("group-sync", req)
+            if a.status != 200 or not a.signed or not isinstance(a.json, dict):
+                break
+            answers.append(a)
+            ids = set()
+            for env in a.json.get("events") or []:
+                try:
+                    ids.add(read_envelope(env, gid)[0])
+                except GroupFault:
+                    pass
+            if ids & seen:
+                break
+            seen |= ids
+            nxt = a.json.get("next")
+            if a.json.get("more") is not True or not isinstance(nxt, str) or not nxt:
+                break
+            req = dict(body, after=nxt)
+        return answers
+
+    def sync_events(self, gid, body):
+        """The envelopes of every page of a group-sync (sync_pages)."""
+        return [env for a in self.sync_pages(gid, body) for env in a.json.get("events") or []]
+
     def group_checks(self):
         if not self.group_on():
             self.skip("GR1", "groups 2", "the group checks", "give --group-code (a code of a group the server's operator made)")
@@ -337,6 +369,12 @@ class GroupChecks:
                     raise Fail("events of %s out of seq order" % p["member"])
                 seqs[p["member"]] = p["seq"]
             st["have"] = h
+            for env in self.sync_events(gid, {"group": gid, "have": {}}):
+                try:
+                    eid, p, _ = read_envelope(env, gid)
+                except GroupFault:
+                    continue
+                got.setdefault(eid, p)
             st["all"] = got
             return "%d event(s), have %s" % (len(got), json.dumps(h, sort_keys=True))
         if not self.check("GR9", "groups 8.1", "group-sync with an empty have: a signed 200 with every event, in seq "
@@ -369,6 +407,75 @@ class GroupChecks:
             return "%d event(s) sent again%s" % (len(got), ", with state" if "state" in a.json else "")
         self.check("GR18", "groups 3.7, 8.1", "group-sync naming a checkpoint the server doesn't select: the events again "
                    "from each member's line, whatever have says", sync_other_checkpoint)
+
+        def paged(body):
+            """Every page of a group-sync, checked: a signed 200 each, next
+            (a string of at most 256 characters) whenever more is true, state
+            on the first page only, and each event once."""
+            pages, seen = [], set()
+            req = dict(body)
+            while True:
+                a = self.group_call("group-sync", req)
+                self.signed(a, 200)
+                j = a.json
+                if pages and "state" in j:
+                    raise Fail("page %d carries state: it comes with the first answer only, not with after" % (len(pages) + 1))
+                for env in j.get("events") or []:
+                    try:
+                        eid, _, _ = read_envelope(env, gid)
+                    except GroupFault as e:
+                        raise Fail(str(e))
+                    if eid in seen:
+                        raise Fail("event %s again on page %d: after %r didn't go on after the last event sent"
+                                   % (eid[:12], len(pages) + 1, req.get("after")))
+                    seen.add(eid)
+                pages.append(a)
+                if j.get("more") is not True:
+                    break
+                nxt = j.get("next")
+                if not isinstance(nxt, str) or not nxt or len(nxt) > 256:
+                    raise Fail("more is true and next is %r: it must be a string of at most 256 characters" % (nxt,))
+                if len(pages) >= 50:
+                    raise Fail("more is still true after 50 pages")
+                req = dict(body, after=nxt)
+            return pages, seen
+
+        def pages_check():
+            pages, seen = paged({"group": gid, "have": {}})
+            missing = [e for e in st["events"] if e not in seen]
+            if missing:
+                raise Fail("the pages lack %d event(s) of the list pushed" % len(missing))
+            other, _ = paged({"group": gid, "have": st["have"], "checkpoint": b64u(os.urandom(32))})
+            st["paged"] = seen
+            return "%d event(s) in %d page(s); %d page(s) naming another checkpoint" % (len(seen), len(pages), len(other))
+        self.check("GR19", "groups 8.1", "group-sync's pages: next whenever more is true, the caller's after goes on "
+                   "after the last event sent, state with the first page only", pages_check)
+
+        def foreign_after():
+            want = st.get("paged") or set(st["all"])
+            a = self.group_call("group-sync", {"group": gid, "have": {}, "after": "x-conformance-not-a-cursor"})
+            if a.status != 200:
+                raise Fail("an after the server never gave got %s: it answers as without it (groups 8.1)" % a.short())
+            self.signed(a, 200)
+            got = set()
+            for env in a.json.get("events") or []:
+                try:
+                    got.add(read_envelope(env, gid)[0])
+                except GroupFault as e:
+                    raise Fail(str(e))
+            nxt = a.json.get("next")
+            if a.json.get("more") is True and isinstance(nxt, str) and nxt:
+                for env in self.sync_events(gid, {"group": gid, "have": {}, "after": nxt}):
+                    try:
+                        got.add(read_envelope(env, gid)[0])
+                    except GroupFault:
+                        pass
+            missing = [e for e in want if e not in got]
+            if missing:
+                raise Fail("with an after the server never gave, %d event(s) missing: it answers as without it" % len(missing))
+            return "answered as without it: %d event(s)" % len(got)
+        self.check("GR20", "groups 8.1", "group-sync with an after the server never gave: answered as without it",
+                   foreign_after)
 
         now = int(time.time())
         seq = [0]
@@ -493,7 +600,7 @@ class GroupChecks:
                 return None
             if a.status != 200 or not a.signed:
                 return None
-            for env in a.json.get("events") or []:
+            for env in self.sync_events(gid, {"group": gid, "have": {}}):
                 try:
                     _, p, _ = read_envelope(env, gid)
                 except GroupFault:
@@ -517,7 +624,7 @@ class GroupChecks:
             a = self.group_call("group-sync", {"group": gid, "have": {}})
             self.signed(a, 200)
             owner_seqs = []
-            for env in a.json.get("events") or []:
+            for env in self.sync_events(gid, {"group": gid, "have": {}}):
                 try:
                     _, x, _ = read_envelope(env, gid)
                 except GroupFault:
