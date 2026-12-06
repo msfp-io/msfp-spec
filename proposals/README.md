@@ -39,6 +39,7 @@ read or assumed, it says so.
 | 17 | [Neutrality](0017-neutrality.md): the protocol doesn't adapt to products, and carries no field that needs owner guidance to be safe, no fact twice, nothing the receiver can work out; media types for containers and [registry](0017-registry.md) tokens for codecs and every list of media, `codecs` (RFC 6381) required for six codecs, H.273 colour numbers, one rule for unknown values, exact values; about 30 fields dropped (names and titles, profile and level, `added`, language choice); answers carry the ticket, not URLs; no capabilities (the viewer sends `delivery`, else the H.264/AAC HLS baseline); previews' layout in the catalog, sheets only for opened copies; the scan cap in the scan's answer; 16 copies, 64 fonts, themes allowed; product text to implementer notes | Adopted 2026-11-22; amends 16; first version written into spec/v0, the rest to be written in one batch |
 | 18 | [Owner succession](0018-owner-succession.md): the owner's server signs `present` weekly; after 15 days of silence the successor (heir, oldest admin, oldest member) claims the group with backing from a majority of owner-endorsed members; the returning owner is cut back to a member | To be reviewed |
 | 19 | [MSFP Media](0019-msfp-media.md): the media language (titles, copies, listing, play, fetch, subtitles, music, the registry) becomes its own spec, `msfp-media`, carried by MSFP between servers and by a product's API between its players and its server; new: `kind` and `under` in `titles`, `libraries` optional, a capability list for a player's own server, one refusal list | Adopted 2026-11-26; written into spec/v0 and msfp-media (2026-11-27) |
+| 20 | [Overflow as a proof, and checkpoints](0020-overflow-and-checkpoints.md): a member over its day's cap is proved by the events themselves, like equivocation; the owner's checkpoints retire what they cover, the line only rising, the highest `ownerSeq` selected; a misbehaving owner frozen but its checkpoints kept; `left` never capped; moving to a new group | Adopted 2026-12-06, written into spec/v0 (groups.md) |
 | – | [Clarifications](clarifications.md): 34 small fixes that need only a "yes" | Accepted, all 34 |
 
 Some proposals lean on others; each says how it reads without them:
@@ -58,3 +59,5 @@ Some proposals lean on others; each says how it reads without them:
   keys, and 9's `inbound` member. It shipped with 13.
 - 14 builds on 12: a group is one of a link's relations.
 - 18 builds on 12: it replaces the vanished owner's freeze with a claim.
+- 20 builds on 12; with 18, a group whose owner vanished could
+  checkpoint again under the claimed owner.

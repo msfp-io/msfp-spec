@@ -70,6 +70,9 @@ an admin, C and D members, and N a server joining.
   linked through. A link lasts while one of them holds.
 - **Mail**: a message from one member to another, carried by the members
   between them and readable by its recipient only (section 5).
+- **Checkpoint**: an owner event that sums up the state up to a point, so
+  that copies stop replaying, and mostly stop keeping, the events it
+  covers (section 3.7).
 
 ## 2. Codes for a group
 
@@ -177,25 +180,49 @@ A member keeps an event, and passes it on, when:
    isn't kept either; it comes again with a later sync (section 6).
 
 **Caps on what is kept.** So that no member can make every copy grow
-without bound, a member doesn't keep an event, nor pass it on, when with
-it:
+without bound:
 
-- its member would have more than 100 events dated in one UTC day, or
-  more than 10 `profile` events dated in one UTC day (only the latest is
-  in force, section 3.3, so more are never needed), or more than 10,000
-  events in all;
-- its member would have more than 100 events kept and not ready (section
-  3.5), or the group more than 1,000;
-- the group would have more than 100,000 events.
+- **A member's day.** A member signs at most 100 events dated in one UTC
+  day, and at most 10 `profile` events (only the latest is in force,
+  section 3.3, so more are never needed). More is misbehaviour, proved
+  as overflow (below), never settled by which events a copy kept first.
+- **A member's total.** A copy doesn't keep an event whose `seq` is more
+  than 10,000 above its member's retirement line (section 3.7; 0 before
+  any checkpoint). This depends on the `seq` alone: every copy refuses
+  the same events, and keeps them once a checkpoint raises the line.
+- **Not ready.** A copy doesn't keep an event when, with it, its member
+  would have more than 100 events kept and not ready (section 3.5), or
+  the group more than 1,000.
+- **The group.** A copy doesn't keep an event when, with it, the group
+  would have more than 100,000 events kept above the retirement line;
+  owner events don't count toward this cap, so that the owner can always
+  ban, and checkpoint (section 3.7).
 
-The caps count the events already kept first, then those of the same
-`group-push` or `group-sync` answer by member ID, then `seq`; an event
-item 4 doesn't keep counts for nobody. An event
-refused by a cap comes again with a later sync (section 6), and is kept
-once it fits: an event not ready, once what it waits for has arrived. A
-member that follows this part never reaches them; copies may differ in
-the events of one that does. A copy may keep the state it computed, and
-use it while the set of events it kept is the same.
+`checkpoint` events and a member's `left` with the lowest `seq` among
+those not yet replayed count toward no cap: a checkpoint is how the
+caps make room, and a member can always leave. A member's other `left`
+events are capped as any event. The caps not ready and the group count
+the events already kept first, then those of the same `group-push` or
+`group-sync` answer by member ID, then `seq`; an event item 4 doesn't
+keep counts for nobody. An event they refuse comes again with a later
+sync (section 6), and is kept once it fits: an event not ready, once
+what it waits for has arrived; any event, once a checkpoint makes room.
+A copy may keep the state it computed, and use it while the set of
+events it kept is the same.
+
+**Overflow.** A member's events dated in one UTC day, more than 100 of
+them, or more than 10 `profile` events, each signed with the member's
+key in force at its `seq` and not taken away by a `revoked`, prove
+misbehaviour. `checkpoint` and `left` events don't count. A copy that
+keeps 100 of them (or 10 `profile`s) and receives one more keeps them
+all as the **proof** and passes it on whole, so that any copy can check
+it alone. From the proof's day on, none of that member's events counts:
+those dated that day or later, and, as dates follow `seq`s (section
+3.5), any of a higher `seq`. The member is out of the group as if
+banned (a `joined` naming it doesn't count). With proofs of several
+days, the earliest holds; a copy keeps that one, and may drop the
+member's other events of that day and after. A member that follows this
+part never overflows.
 
 It keeps it whether it counts or not: whether an event counts is the
 state's to say (section 3.5), from all the events kept, whatever order
@@ -204,7 +231,10 @@ event that the replay finds not signed with `member`'s key in force at
 its `seq` (its member ID until its first `rotated` event, then each
 rotation's new key from the `seq` of that `rotated` event on, section
 3.4) is dropped. One that never becomes ready (section 3.5) is dropped
-after 30 days.
+after 30 days, except a member's `left` with the lowest `seq` among
+those not yet replayed: it waits for its member's `joined` as long as it
+takes, so that the order events arrive in never decides whether a member
+left.
 
 **Equivocation.** Two different payloads, each signed with the member's
 key in force, from one member with the same `seq` prove misbehaviour:
@@ -212,6 +242,11 @@ neither counts, nor does any later event of that member, which is out of
 the group as if banned (a `joined` naming it doesn't count). A member
 passes both on, so that every copy sees the proof, and its panel says
 so.
+
+**Late proofs.** A proof of equivocation or overflow about events a
+checkpoint retired (section 3.7) changes nothing retired: those events
+stay as the checkpoint made them. The member is out of the group all the
+same, from its first event above its retirement line on.
 
 ### 3.3 The types
 
@@ -228,6 +263,7 @@ so.
 | `unbanned` | the owner | `ban` (the `banned` event's ID), `ownerSeq` | |
 | `left` | the member itself | | not the owner: the owner gives the group away first |
 | `dissolved` | the owner | `keepPairings` (boolean), `ownerSeq` | the last event: nothing after it is kept |
+| `checkpoint` | the owner | `watermarks` (object: per member ID, a `seq`; only the members it raises), `state` (SHA-256 of its state document, base64url), `covered` (SHA-256 of the IDs of the events it covers, base64url), `ownerSeq` | section 3.7 |
 | `rotated` | the member, with its new key | `statement`: an object with `oldKey`, `newKey`, `nextCommitment` (optional), `date`, `oldSignature` and `newSignature`, as in `rotate` ([core section 9.3](core.md#93-rotate)) | the statement verifies as core section 12.2 says; `oldKey` is the member's current key; when its `profile` holds a commitment, SHA-256 of `newKey` matches it |
 | `revoked` | the member | `statement`: an object with `key`, `date` and `signature`, as in `revoke` ([core section 9.4](core.md#94-revoke)); `lastSeq` | the statement verifies as core section 12.6 says, and its `key` is one of the member's keys (its member ID, or a key a kept `rotated` moved it to); the member's events signed with the revoked key after `lastSeq` don't count (those under its next key, from its `rotated` on, do); with two, the lower `lastSeq` holds |
 
@@ -260,8 +296,12 @@ The state is computed from the kept events, replayed in one order that
 doesn't depend on how they arrived:
 
 1. **Ready.** An event is ready when its member's events of lower `seq`
-   have been replayed; for an owner event, the owner event before its
-   `ownerSeq`; for an admin event, the owner event its `asOf` names; its
+   have been replayed (or retired, section 3.7); for an owner event, the
+   owner event before its `ownerSeq` (or the selected checkpoint, when it
+   has that `ownerSeq`); for an admin event, the owner event its `asOf`
+   names (an `asOf` at or below the selected checkpoint's `ownerSeq` is
+   judged as of that checkpoint: its signer is an admin in its state
+   document); its
    member was named by a replayed `founded` or `joined`; and, for a
    `banned` or an `admin` with `on` false, the target's events up to its
    `lastSeq` have been replayed.
@@ -321,14 +361,128 @@ replayed counts, the other doesn't. The rules:
   group away) can't be replaced: nobody can tell for every member that it
   is gone. Its powers freeze: no admin named or removed, no ban lifted, no
   setting changed. Admins keep inviting and banning, and pairings go on.
+  No checkpoint can be signed either, so the caps of section 3.2 fill up
+  for good: the way on is a new group (section 7, "Moving to a new
+  group").
+- **A frozen owner.** An owner proved to have misbehaved with its
+  checkpoints (section 3.7) is frozen as a vanished owner is: from the
+  lowest `ownerSeq` in the proof on, none of its owner events counts,
+  except its checkpoints, which still select the baseline and raise the
+  line (a copy may have dropped what they cover before the proof came).
 
 ### 3.6 What each member keeps
 
 The events, as received, with their signatures, and the state computed
 from them. Events of members that left or were banned stay in the list:
-they explain the state, and the list is how later members check it. A
+they explain the state, and the list is how later members check it,
+until a checkpoint retires them (section 3.7 says what is kept then). A
 server that left a group, or whose group was dissolved, keeps nothing of
 it.
+
+### 3.7 Checkpoints
+
+So that the list doesn't grow for ever, the owner sums it up from time
+to time in a **checkpoint**. This gives the owner a power it has no
+other way: it states what the group's state was, and what a checkpoint
+covers is final, whatever proof arrives later (section 11).
+
+**The retirement line.** For each member, its line is the highest `seq`
+that any kept checkpoint's `watermarks` gives it, 0 without one. Its
+events at or below the line are **retired**: they don't count in the
+replay, they never count again, and a copy doesn't keep new ones (except
+those listed under "What a copy keeps"). The line only rises: a
+checkpoint that arrives late can raise it, never lower it, so a copy
+never needs an event it dropped. Copies that kept the same checkpoints
+have the same lines, whatever order they came in.
+
+**The selected checkpoint** is, among the checkpoints signed by the
+owner at their `ownerSeq` (the owner as section 3.5 computes it from the
+`owner` events), the one with the highest `ownerSeq`, then the lowest
+ID. A checkpoint needs nothing before it: it is selected, and raises the
+line, as soon as it is kept, ready or not. The replay starts from its
+state document instead of `founded`, and replays the events above the
+line. In the replay, a checkpoint changes nothing and takes its
+`ownerSeq`. A copy that keeps a checkpoint it would select starts again
+from that one's document: it never needs the one before. A checkpoint
+travels as an event; its document comes with `group-sync` (section
+8.1). Until a copy has the document of the checkpoint it would select,
+its SHA-256 matching `state`, it takes no new checkpoint into account:
+no new selection, no line raised, nothing dropped, the state it had.
+
+**Making one.** The owner's server picks, for some members, a
+watermark: a `seq` up to which it keeps every event of that member,
+ready and replayed. It should leave each member's last 30 days out, so
+that events still on their way have time to arrive. It replays its copy
+up to those watermarks, every other member up to its line, writes the
+state document of that replay (below), and signs `checkpoint` with:
+
+- `watermarks`: each member it raises, with its watermark, higher than
+  the member's line. A member left out keeps its line, and is never
+  lower in this checkpoint than in another.
+- `state`: SHA-256 of the state document's bytes, base64url.
+- `covered`: SHA-256 of the IDs of the events between each raised
+  member's line and its watermark (32 bytes each, decoded), sorted by
+  member ID, then `seq`, base64url.
+
+An event is at most 4,096 bytes, so a checkpoint raises about 60 members
+at most: a group with more needs several, one after another, each with
+the whole state. The owner's server should sign one when its copy keeps
+more than 50,000 events above the line, and may at any other time.
+Checkpoints count toward no cap (section 3.2).
+
+**The state document** is a JSON object, I-JSON, at most 512 KiB
+(524,288 bytes), carried as its exact bytes:
+
+| Member | Type | Content |
+|--------|------|---------|
+| `group` | string | the group's ID |
+| `ownerSeq` | integer | the checkpoint's |
+| `owner` | string | the owner's member ID |
+| `heir` | string | the heir's member ID; absent: none |
+| `name`, `settings` | | in force (section 3.3) |
+| `members` | array | the members, sorted by member ID, each an object: `id` (its member ID), `seq` (its last replayed event), `date` (that event's `date`), `admin` (the `ownerSeq` that named it admin; absent: not admin), `joined` (the ID of the `joined` that named it; absent for the founder) |
+| `bans` | array | the IDs of the `banned` events in force |
+| `out` | array | the member IDs out of the group by a proof (section 3.2), with the proof's kind: `equivocation` or `overflow` |
+
+A member's `seq` and `date` here stand for its last replayed event: the
+next one is ready after it, and dates follow from it (section 3.5).
+
+**What a copy keeps.** The events above the line, and:
+
+- the selected checkpoint and its state document, and, for each member,
+  a checkpoint that gives it its line, so that a copy can show every
+  line it passes on;
+- `founded` and the `owner` events: who owned the group at each
+  `ownerSeq`;
+- for each member: its `joined`, its latest `profile`, its `rotated` and
+  `revoked` events (its key at any `seq`, to check a late proof), and
+  the `banned` events in force;
+- each member's events dated on or after the UTC day of its event at the
+  line: retired, but counted toward the caps of a day (section 3.2) and
+  `capPerDay` (section 3.5);
+- the proofs it holds (section 3.2 and below).
+
+It may drop the rest. None of these counts toward the caps of section
+3.2, except the events above the line.
+
+**Proofs against the owner.** Each of these proves on its own that the
+owner misbehaved:
+
+- two checkpoints with the same `ownerSeq`;
+- two checkpoints where the one with the higher `ownerSeq` gives a
+  member a lower `seq` than the other does (a member a checkpoint leaves
+  out is never lower);
+- a checkpoint and its state document, the state document it started
+  from, and the events its `covered` names, whose replay doesn't give
+  its document. Only a copy that still holds those events can make
+  this one.
+
+A copy that finds one keeps it and passes it on, as for equivocation,
+and the owner is frozen (section 3.5). The two checkpoints of the first
+two are the selected one or one that gives a line, or older ones a copy
+chose to keep: how long a copy keeps checkpoints it no longer needs is
+its own choice. Keeping them finds more proofs; it never changes the
+state.
 
 ## 4. Joining
 
@@ -490,7 +644,8 @@ with a member doesn't change that: it isn't a link through the group.
   panel lists the links only this group holds, nothing ticked, and asks
   the ticked servers for the individual relation first: those links stay
   until their operators answer. The owner gives the group away before
-  leaving.
+  leaving. No cap refuses a `left` (section 3.2): a member can leave a
+  full group.
 - **Blocking** is private and covers everything: a server that blocks
   another ends its link with it, whatever its relations, and keeps it
   away from every group: its keys are blocked (core section 7.4). Nothing goes to the group: a
@@ -510,6 +665,16 @@ with a member doesn't change that: it isn't a link through the group.
   its operator on each side, to keep it (asking for the individual
   relation, core section 7.7) or end it. A member offline at the time learns
   it from a link's `ended`, or from its next `group-sync`.
+- **Moving to a new group**, when the owner has vanished or is frozen
+  (section 3.5), or for any other reason: a member founds a new group and
+  invites the others, each of whom chooses for itself. A member joins the
+  new group first, so that each link it shares with another member who
+  joins gains the new group as a relation, without a new pairing, and
+  only then leaves the old one: a link ends only with its last relation.
+  Offers and limits are per group (section 9), so the new group starts
+  with none until each operator sets them. Nothing carries over by
+  itself: not the roles, not the bans (each operator may block, as
+  above).
 
 ## 8. The calls
 
@@ -539,12 +704,14 @@ Request:
 | `group` | string | yes | the group's ID |
 | `have` | object | yes | per member ID, the highest `seq` the caller keeps of that member |
 | `mail` | array of string | no | the `id`s of the mails the caller keeps, at most 1,000 |
+| `checkpoint` | string | no | the ID of the caller's selected checkpoint (section 3.7); absent: none |
 
 Answer `200`:
 
 | Field | Type | Content |
 |-------|------|---------|
-| `events` | array | envelopes the caller lacks, sorted by member ID, then by `seq`, before the cap of at most 500, so that no member's events come with a gap the receiver could fill |
+| `events` | array | envelopes the caller lacks, sorted by member ID, then by `seq`, before the cap of at most 500, so that no member's events come with a gap the receiver could fill. When the caller's `checkpoint` isn't the receiver's selected one, they start with the receiver's kept checkpoints and the events it keeps at or below the line (section 3.7, "What a copy keeps"), and a member's events above the line follow from its line on, whatever `have` says |
+| `state` | string | when the caller's `checkpoint` isn't the receiver's selected one: base64url of that one's state document |
 | `mail` | array | mails the caller lacks |
 | `have` | object | the receiver's own, as in the request |
 | `more` | boolean | `true`: there is more; call again |
@@ -690,8 +857,20 @@ event. A member that accepts
 - **Forging rights** needs the right key: every member checks every event
   against its own copy. Hiding events from a copy delays it, and the
   numbering shows the gap.
-- **Equivocation** is detected by any member that sees both events, and
-  excludes the signer.
+- **Equivocation and overflow** are detected by any member that sees the
+  proof, and exclude the signer. Every proof stands alone, so copies
+  that hold the same proofs reach the same state, whatever order they
+  came in. Once a checkpoint has retired the events a proof would name,
+  nobody may still hold them: a misbehaviour that old may never be
+  found. Detection depends on what copies still hold; agreement doesn't.
+- **Checkpoints give the owner finality** (section 3.7). A copy that no
+  longer holds the covered events takes the owner's state document on
+  its signature; only copies that still hold them can check it. What a
+  checkpoint covers is final: a late proof can't change it, and an event
+  a checkpoint leaves out of its state while covering its `seq` is gone
+  for good. An owner caught with two checkpoints at one `ownerSeq`, a
+  line lowered or a wrong document is frozen (section 3.5), but its
+  checkpoints keep working: they are what copies dropped history on.
 - **Mail** is readable by its recipient only; the members carrying it see
   who writes to whom, and when.
 - **Outside the group** nothing changes: no call of this part is answered
@@ -708,9 +887,9 @@ sealed with HPKE); the codes' cases are in
 ## 12. Open questions
 
 1. **Large groups.** The part was thought out for friends. With hundreds
-   of members: the list's size over years (a snapshot to start from,
-   signed by the owner?), one mail per member for each newcomer, and
-   whether pools and the cap still make sense.
+   of members: one mail per member for each newcomer, and whether pools
+   and the cap still make sense. (The list's size over years is now
+   bounded by checkpoints, section 3.7.)
 2. **Sizes.** 4,096-byte events, 2,048-byte mail, 1,000 mails, 500 events
    a call, and the caps on what is kept (sections 3.2 and 5): first
    guesses, to check against the first implementation.
@@ -741,3 +920,20 @@ sealed with HPKE); the codes' cases are in
    `audioStreams` and `audioTranscodes` apart; with them, an audio
    playback counts there only, as
    [music section 5.1](music.md#51-limits) says.
+
+**The owner's decisions of 2026-12-06**, from an external review of this
+part ([proposal 20](../../proposals/0020-overflow-and-checkpoints.md)):
+
+9. **Overflow is a proof** (section 3.2): more than a member's events of
+   a day is misbehaviour, proved by the events themselves, never settled
+   by which a copy kept first.
+10. **Checkpoints** (section 3.7): the owner sums the list up; the line
+    is the highest watermark of any checkpoint and only rises; the
+    selected checkpoint is the highest `ownerSeq`, then the lowest ID;
+    what a checkpoint covers is final.
+11. **A frozen owner** (section 3.5): two checkpoints at one `ownerSeq`,
+    a line lowered or a wrong document freeze the owner, its checkpoints
+    excepted.
+12. **Leaving and moving** (sections 3.2 and 7): no cap refuses a
+    member's `left`; a group whose owner is gone or frozen moves to a
+    new one, member by member.
