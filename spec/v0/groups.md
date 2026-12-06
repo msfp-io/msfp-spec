@@ -442,7 +442,7 @@ Checkpoints count toward no cap (section 3.2).
 | `name`, `settings` | | in force (section 3.3) |
 | `members` | array | the members, sorted by member ID, each an object: `id` (its member ID), `seq` (its last replayed event; 0: none yet), `date` (that event's `date`; 0: none), `admin` (the `ownerSeq` that named it admin; absent: not admin), `joined` (the ID of the `joined` that named it; absent for the founder) |
 | `bans` | array | the IDs of the `banned` events in force |
-| `out` | array | the member IDs out of the group by a proof (section 3.2), with the proof's kind: `equivocation` or `overflow` |
+| `out` | array | the members out of the group by a proof (section 3.2), sorted by member ID, each an object: `id` (its member ID), `kind` (the proof's: `equivocation` or `overflow`) |
 
 A member's `seq` and `date` here stand for its last replayed event: the
 next one is ready after it, and dates follow from it (section 3.5).
