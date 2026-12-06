@@ -193,7 +193,7 @@ func checkpointOf(valid []gEvent, g string) gCheckpoint {
 	}
 	sort.Strings(bans)
 	doc := gDoc{Group: g, OwnerSeq: 10, Owner: st.Owner, Heir: st.Heir, Name: st.Name,
-		Settings: map[string]int64{"capPerDay": st.Settings["capPerDay"]}, Bans: bans, Out: []any{}}
+		Settings: map[string]int64{"waitDays": st.Settings["waitDays"], "capPerDay": st.Settings["capPerDay"]}, Bans: bans, Out: []any{}}
 	if doc.Bans == nil {
 		doc.Bans = []string{}
 	}

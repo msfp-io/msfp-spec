@@ -2947,8 +2947,8 @@
       "_5Pl2OQb5T6FR6jhYPlskuVnEkB55rkRZ3UL8EVW2HQ": 2,
       "ob_WJZGnhjJwgHnKYlB4fQ5X0C05ozBUhULn4Aateik": 1
     },
-    "document": "{\"group\":\"n6R6P0raBMJtddE2Cj5nV5-zUntENOUckdWYfgiZMyQ\",\"ownerSeq\":10,\"owner\":\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\",\"heir\":\"ob_WJZGnhjJwgHnKYlB4fQ5X0C05ozBUhULn4Aateik\",\"name\":\"Family\",\"settings\":{\"capPerDay\":5},\"members\":[{\"id\":\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\",\"seq\":9,\"date\":1800086940},{\"id\":\"Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc\",\"seq\":5,\"date\":1800086700,\"admin\":3,\"joined\":\"uBl-wyhsRbzjFeuojBKuNOYdmr015tAIgfWm2na0PF4\"},{\"id\":\"V0qem-okpXuOaVac-5C4B9tBMfdQPDsfhwRLH5vkz9E\",\"seq\":0,\"date\":0,\"joined\":\"cWJL89BdNNTsUHIGkBA7UYMpkH2NVqPoEWIKgtzy9Ww\"},{\"id\":\"_5Pl2OQb5T6FR6jhYPlskuVnEkB55rkRZ3UL8EVW2HQ\",\"seq\":2,\"date\":1800086520,\"joined\":\"u5OAjHejnDpMLiyKJ2oPr1N90sxTfrBIrCQKZ26n1pw\"},{\"id\":\"ob_WJZGnhjJwgHnKYlB4fQ5X0C05ozBUhULn4Aateik\",\"seq\":1,\"date\":1800086460,\"joined\":\"_ppcw7vJHsm6dAkiv_wDPx-3lDTPncZ70wlkPtH_Qt4\"}],\"bans\":[\"nn_04HcIm35rpZLeiybzND2T1KugRa9B_sgwalBBFvU\"],\"out\":[]}",
-    "state": "tfxO9t_gFUBJBUwl1SCRI11pD61aMR3OwQ_GCgObVnY",
+    "document": "{\"group\":\"n6R6P0raBMJtddE2Cj5nV5-zUntENOUckdWYfgiZMyQ\",\"ownerSeq\":10,\"owner\":\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\",\"heir\":\"ob_WJZGnhjJwgHnKYlB4fQ5X0C05ozBUhULn4Aateik\",\"name\":\"Family\",\"settings\":{\"capPerDay\":5,\"waitDays\":7},\"members\":[{\"id\":\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\",\"seq\":9,\"date\":1800086940},{\"id\":\"Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc\",\"seq\":5,\"date\":1800086700,\"admin\":3,\"joined\":\"uBl-wyhsRbzjFeuojBKuNOYdmr015tAIgfWm2na0PF4\"},{\"id\":\"V0qem-okpXuOaVac-5C4B9tBMfdQPDsfhwRLH5vkz9E\",\"seq\":0,\"date\":0,\"joined\":\"cWJL89BdNNTsUHIGkBA7UYMpkH2NVqPoEWIKgtzy9Ww\"},{\"id\":\"_5Pl2OQb5T6FR6jhYPlskuVnEkB55rkRZ3UL8EVW2HQ\",\"seq\":2,\"date\":1800086520,\"joined\":\"u5OAjHejnDpMLiyKJ2oPr1N90sxTfrBIrCQKZ26n1pw\"},{\"id\":\"ob_WJZGnhjJwgHnKYlB4fQ5X0C05ozBUhULn4Aateik\",\"seq\":1,\"date\":1800086460,\"joined\":\"_ppcw7vJHsm6dAkiv_wDPx-3lDTPncZ70wlkPtH_Qt4\"}],\"bans\":[\"nn_04HcIm35rpZLeiybzND2T1KugRa9B_sgwalBBFvU\"],\"out\":[]}",
+    "state": "oi5Nogt10qaKwj4b7jKi6qI-zepa_9LUQggBsmc0wfg",
     "coveredIds": [
       "n6R6P0raBMJtddE2Cj5nV5-zUntENOUckdWYfgiZMyQ",
       "uBl-wyhsRbzjFeuojBKuNOYdmr015tAIgfWm2na0PF4",
@@ -2971,10 +2971,10 @@
     "covered": "dmOKedj7sf4Bgtw1AmMpBQ1qjxe-neZbQYjYnJGE-gw",
     "event": {
       "name": "A's checkpoint at ownerSeq 10",
-      "payload": "{\"covered\":\"dmOKedj7sf4Bgtw1AmMpBQ1qjxe-neZbQYjYnJGE-gw\",\"date\":1800087000,\"group\":\"n6R6P0raBMJtddE2Cj5nV5-zUntENOUckdWYfgiZMyQ\",\"member\":\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\",\"ownerSeq\":10,\"seq\":10,\"signer\":\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\",\"state\":\"tfxO9t_gFUBJBUwl1SCRI11pD61aMR3OwQ_GCgObVnY\",\"type\":\"checkpoint\",\"watermarks\":{\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\":9,\"Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc\":5,\"_5Pl2OQb5T6FR6jhYPlskuVnEkB55rkRZ3UL8EVW2HQ\":2,\"ob_WJZGnhjJwgHnKYlB4fQ5X0C05ozBUhULn4Aateik\":1}}",
-      "event": "eyJjb3ZlcmVkIjoiZG1PS2VkajdzZjRCZ3R3MUFtTXBCUTFxanhlLW5lWmJRWWpZbkpHRS1ndyIsImRhdGUiOjE4MDAwODcwMDAsImdyb3VwIjoibjZSNlAwcmFCTUp0ZGRFMkNqNW5WNS16VW50RU5PVWNrZFdZZmdpWk15USIsIm1lbWJlciI6IkE2RUh2X1BPRUw0ZGNOMFk1MHZBbVdmazFqQ2JwUTFmSGR5R1pCSlZNYmciLCJvd25lclNlcSI6MTAsInNlcSI6MTAsInNpZ25lciI6IkE2RUh2X1BPRUw0ZGNOMFk1MHZBbVdmazFqQ2JwUTFmSGR5R1pCSlZNYmciLCJzdGF0ZSI6InRmeE85dF9nRlVCSkJVd2wxU0NSSTExcEQ2MWFNUjNPd1FfR0NnT2JWblkiLCJ0eXBlIjoiY2hlY2twb2ludCIsIndhdGVybWFya3MiOnsiQTZFSHZfUE9FTDRkY04wWTUwdkFtV2ZrMWpDYnBRMWZIZHlHWkJKVk1iZyI6OSwiS2F5NjRVRzh5dkN5TGhxVTAwMEx4elllVW0wTF9oTElsNVM4a3lLV2JkYyI6NSwiXzVQbDJPUWI1VDZGUjZqaFlQbHNrdVZuRWtCNTVya1JaM1VMOEVWVzJIUSI6Miwib2JfV0paR25oakp3Z0huS1lsQjRmUTVYMEMwNW96QlVoVUxuNEFhdGVpayI6MX19",
-      "signature": "ejee0QoiUKYbD99ZPYAs1qivEL2F9na3b-kpfzOxHzyY12uIK2_dapGIolOLoXT-_Gu3b43wr37GRqgHYBY2Ag",
-      "id": "D29aelShEsTwV-ayzS8st8HcayrAldwFvoU3NaSLf9M",
+      "payload": "{\"covered\":\"dmOKedj7sf4Bgtw1AmMpBQ1qjxe-neZbQYjYnJGE-gw\",\"date\":1800087000,\"group\":\"n6R6P0raBMJtddE2Cj5nV5-zUntENOUckdWYfgiZMyQ\",\"member\":\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\",\"ownerSeq\":10,\"seq\":10,\"signer\":\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\",\"state\":\"oi5Nogt10qaKwj4b7jKi6qI-zepa_9LUQggBsmc0wfg\",\"type\":\"checkpoint\",\"watermarks\":{\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\":9,\"Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc\":5,\"_5Pl2OQb5T6FR6jhYPlskuVnEkB55rkRZ3UL8EVW2HQ\":2,\"ob_WJZGnhjJwgHnKYlB4fQ5X0C05ozBUhULn4Aateik\":1}}",
+      "event": "eyJjb3ZlcmVkIjoiZG1PS2VkajdzZjRCZ3R3MUFtTXBCUTFxanhlLW5lWmJRWWpZbkpHRS1ndyIsImRhdGUiOjE4MDAwODcwMDAsImdyb3VwIjoibjZSNlAwcmFCTUp0ZGRFMkNqNW5WNS16VW50RU5PVWNrZFdZZmdpWk15USIsIm1lbWJlciI6IkE2RUh2X1BPRUw0ZGNOMFk1MHZBbVdmazFqQ2JwUTFmSGR5R1pCSlZNYmciLCJvd25lclNlcSI6MTAsInNlcSI6MTAsInNpZ25lciI6IkE2RUh2X1BPRUw0ZGNOMFk1MHZBbVdmazFqQ2JwUTFmSGR5R1pCSlZNYmciLCJzdGF0ZSI6Im9pNU5vZ3QxMHFhS3dqNGI3aktpNnFJLXplcGFfOUxVUWdnQnNtYzB3ZmciLCJ0eXBlIjoiY2hlY2twb2ludCIsIndhdGVybWFya3MiOnsiQTZFSHZfUE9FTDRkY04wWTUwdkFtV2ZrMWpDYnBRMWZIZHlHWkJKVk1iZyI6OSwiS2F5NjRVRzh5dkN5TGhxVTAwMEx4elllVW0wTF9oTElsNVM4a3lLV2JkYyI6NSwiXzVQbDJPUWI1VDZGUjZqaFlQbHNrdVZuRWtCNTVya1JaM1VMOEVWVzJIUSI6Miwib2JfV0paR25oakp3Z0huS1lsQjRmUTVYMEMwNW96QlVoVUxuNEFhdGVpayI6MX19",
+      "signature": "qElxHgsrtCJdaB_NokPqg9aoxdlWByTH51ipYKkQreZfLsulUW_5jdytCCNro_lBBf5LrvkHbgLdJ0G6q4BjCw",
+      "id": "Bqajs7wQNb-35A5e_4w9sWIgZ0A-VMPto0QhXfa_44k",
       "valid": false
     }
   },
@@ -2984,10 +2984,10 @@
       "checkpoints": [
         {
           "name": "A's checkpoint at ownerSeq 10",
-          "payload": "{\"covered\":\"dmOKedj7sf4Bgtw1AmMpBQ1qjxe-neZbQYjYnJGE-gw\",\"date\":1800087000,\"group\":\"n6R6P0raBMJtddE2Cj5nV5-zUntENOUckdWYfgiZMyQ\",\"member\":\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\",\"ownerSeq\":10,\"seq\":10,\"signer\":\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\",\"state\":\"tfxO9t_gFUBJBUwl1SCRI11pD61aMR3OwQ_GCgObVnY\",\"type\":\"checkpoint\",\"watermarks\":{\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\":9,\"Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc\":5,\"_5Pl2OQb5T6FR6jhYPlskuVnEkB55rkRZ3UL8EVW2HQ\":2,\"ob_WJZGnhjJwgHnKYlB4fQ5X0C05ozBUhULn4Aateik\":1}}",
-          "event": "eyJjb3ZlcmVkIjoiZG1PS2VkajdzZjRCZ3R3MUFtTXBCUTFxanhlLW5lWmJRWWpZbkpHRS1ndyIsImRhdGUiOjE4MDAwODcwMDAsImdyb3VwIjoibjZSNlAwcmFCTUp0ZGRFMkNqNW5WNS16VW50RU5PVWNrZFdZZmdpWk15USIsIm1lbWJlciI6IkE2RUh2X1BPRUw0ZGNOMFk1MHZBbVdmazFqQ2JwUTFmSGR5R1pCSlZNYmciLCJvd25lclNlcSI6MTAsInNlcSI6MTAsInNpZ25lciI6IkE2RUh2X1BPRUw0ZGNOMFk1MHZBbVdmazFqQ2JwUTFmSGR5R1pCSlZNYmciLCJzdGF0ZSI6InRmeE85dF9nRlVCSkJVd2wxU0NSSTExcEQ2MWFNUjNPd1FfR0NnT2JWblkiLCJ0eXBlIjoiY2hlY2twb2ludCIsIndhdGVybWFya3MiOnsiQTZFSHZfUE9FTDRkY04wWTUwdkFtV2ZrMWpDYnBRMWZIZHlHWkJKVk1iZyI6OSwiS2F5NjRVRzh5dkN5TGhxVTAwMEx4elllVW0wTF9oTElsNVM4a3lLV2JkYyI6NSwiXzVQbDJPUWI1VDZGUjZqaFlQbHNrdVZuRWtCNTVya1JaM1VMOEVWVzJIUSI6Miwib2JfV0paR25oakp3Z0huS1lsQjRmUTVYMEMwNW96QlVoVUxuNEFhdGVpayI6MX19",
-          "signature": "ejee0QoiUKYbD99ZPYAs1qivEL2F9na3b-kpfzOxHzyY12uIK2_dapGIolOLoXT-_Gu3b43wr37GRqgHYBY2Ag",
-          "id": "D29aelShEsTwV-ayzS8st8HcayrAldwFvoU3NaSLf9M",
+          "payload": "{\"covered\":\"dmOKedj7sf4Bgtw1AmMpBQ1qjxe-neZbQYjYnJGE-gw\",\"date\":1800087000,\"group\":\"n6R6P0raBMJtddE2Cj5nV5-zUntENOUckdWYfgiZMyQ\",\"member\":\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\",\"ownerSeq\":10,\"seq\":10,\"signer\":\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\",\"state\":\"oi5Nogt10qaKwj4b7jKi6qI-zepa_9LUQggBsmc0wfg\",\"type\":\"checkpoint\",\"watermarks\":{\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\":9,\"Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc\":5,\"_5Pl2OQb5T6FR6jhYPlskuVnEkB55rkRZ3UL8EVW2HQ\":2,\"ob_WJZGnhjJwgHnKYlB4fQ5X0C05ozBUhULn4Aateik\":1}}",
+          "event": "eyJjb3ZlcmVkIjoiZG1PS2VkajdzZjRCZ3R3MUFtTXBCUTFxanhlLW5lWmJRWWpZbkpHRS1ndyIsImRhdGUiOjE4MDAwODcwMDAsImdyb3VwIjoibjZSNlAwcmFCTUp0ZGRFMkNqNW5WNS16VW50RU5PVWNrZFdZZmdpWk15USIsIm1lbWJlciI6IkE2RUh2X1BPRUw0ZGNOMFk1MHZBbVdmazFqQ2JwUTFmSGR5R1pCSlZNYmciLCJvd25lclNlcSI6MTAsInNlcSI6MTAsInNpZ25lciI6IkE2RUh2X1BPRUw0ZGNOMFk1MHZBbVdmazFqQ2JwUTFmSGR5R1pCSlZNYmciLCJzdGF0ZSI6Im9pNU5vZ3QxMHFhS3dqNGI3aktpNnFJLXplcGFfOUxVUWdnQnNtYzB3ZmciLCJ0eXBlIjoiY2hlY2twb2ludCIsIndhdGVybWFya3MiOnsiQTZFSHZfUE9FTDRkY04wWTUwdkFtV2ZrMWpDYnBRMWZIZHlHWkJKVk1iZyI6OSwiS2F5NjRVRzh5dkN5TGhxVTAwMEx4elllVW0wTF9oTElsNVM4a3lLV2JkYyI6NSwiXzVQbDJPUWI1VDZGUjZqaFlQbHNrdVZuRWtCNTVya1JaM1VMOEVWVzJIUSI6Miwib2JfV0paR25oakp3Z0huS1lsQjRmUTVYMEMwNW96QlVoVUxuNEFhdGVpayI6MX19",
+          "signature": "qElxHgsrtCJdaB_NokPqg9aoxdlWByTH51ipYKkQreZfLsulUW_5jdytCCNro_lBBf5LrvkHbgLdJ0G6q4BjCw",
+          "id": "Bqajs7wQNb-35A5e_4w9sWIgZ0A-VMPto0QhXfa_44k",
           "valid": false
         }
       ],
@@ -2997,7 +2997,7 @@
         "_5Pl2OQb5T6FR6jhYPlskuVnEkB55rkRZ3UL8EVW2HQ": 2,
         "ob_WJZGnhjJwgHnKYlB4fQ5X0C05ozBUhULn4Aateik": 1
       },
-      "selected": "D29aelShEsTwV-ayzS8st8HcayrAldwFvoU3NaSLf9M",
+      "selected": "Bqajs7wQNb-35A5e_4w9sWIgZ0A-VMPto0QhXfa_44k",
       "proofs": []
     },
     {
@@ -3005,10 +3005,10 @@
       "checkpoints": [
         {
           "name": "A's checkpoint at ownerSeq 10",
-          "payload": "{\"covered\":\"dmOKedj7sf4Bgtw1AmMpBQ1qjxe-neZbQYjYnJGE-gw\",\"date\":1800087000,\"group\":\"n6R6P0raBMJtddE2Cj5nV5-zUntENOUckdWYfgiZMyQ\",\"member\":\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\",\"ownerSeq\":10,\"seq\":10,\"signer\":\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\",\"state\":\"tfxO9t_gFUBJBUwl1SCRI11pD61aMR3OwQ_GCgObVnY\",\"type\":\"checkpoint\",\"watermarks\":{\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\":9,\"Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc\":5,\"_5Pl2OQb5T6FR6jhYPlskuVnEkB55rkRZ3UL8EVW2HQ\":2,\"ob_WJZGnhjJwgHnKYlB4fQ5X0C05ozBUhULn4Aateik\":1}}",
-          "event": "eyJjb3ZlcmVkIjoiZG1PS2VkajdzZjRCZ3R3MUFtTXBCUTFxanhlLW5lWmJRWWpZbkpHRS1ndyIsImRhdGUiOjE4MDAwODcwMDAsImdyb3VwIjoibjZSNlAwcmFCTUp0ZGRFMkNqNW5WNS16VW50RU5PVWNrZFdZZmdpWk15USIsIm1lbWJlciI6IkE2RUh2X1BPRUw0ZGNOMFk1MHZBbVdmazFqQ2JwUTFmSGR5R1pCSlZNYmciLCJvd25lclNlcSI6MTAsInNlcSI6MTAsInNpZ25lciI6IkE2RUh2X1BPRUw0ZGNOMFk1MHZBbVdmazFqQ2JwUTFmSGR5R1pCSlZNYmciLCJzdGF0ZSI6InRmeE85dF9nRlVCSkJVd2wxU0NSSTExcEQ2MWFNUjNPd1FfR0NnT2JWblkiLCJ0eXBlIjoiY2hlY2twb2ludCIsIndhdGVybWFya3MiOnsiQTZFSHZfUE9FTDRkY04wWTUwdkFtV2ZrMWpDYnBRMWZIZHlHWkJKVk1iZyI6OSwiS2F5NjRVRzh5dkN5TGhxVTAwMEx4elllVW0wTF9oTElsNVM4a3lLV2JkYyI6NSwiXzVQbDJPUWI1VDZGUjZqaFlQbHNrdVZuRWtCNTVya1JaM1VMOEVWVzJIUSI6Miwib2JfV0paR25oakp3Z0huS1lsQjRmUTVYMEMwNW96QlVoVUxuNEFhdGVpayI6MX19",
-          "signature": "ejee0QoiUKYbD99ZPYAs1qivEL2F9na3b-kpfzOxHzyY12uIK2_dapGIolOLoXT-_Gu3b43wr37GRqgHYBY2Ag",
-          "id": "D29aelShEsTwV-ayzS8st8HcayrAldwFvoU3NaSLf9M",
+          "payload": "{\"covered\":\"dmOKedj7sf4Bgtw1AmMpBQ1qjxe-neZbQYjYnJGE-gw\",\"date\":1800087000,\"group\":\"n6R6P0raBMJtddE2Cj5nV5-zUntENOUckdWYfgiZMyQ\",\"member\":\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\",\"ownerSeq\":10,\"seq\":10,\"signer\":\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\",\"state\":\"oi5Nogt10qaKwj4b7jKi6qI-zepa_9LUQggBsmc0wfg\",\"type\":\"checkpoint\",\"watermarks\":{\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\":9,\"Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc\":5,\"_5Pl2OQb5T6FR6jhYPlskuVnEkB55rkRZ3UL8EVW2HQ\":2,\"ob_WJZGnhjJwgHnKYlB4fQ5X0C05ozBUhULn4Aateik\":1}}",
+          "event": "eyJjb3ZlcmVkIjoiZG1PS2VkajdzZjRCZ3R3MUFtTXBCUTFxanhlLW5lWmJRWWpZbkpHRS1ndyIsImRhdGUiOjE4MDAwODcwMDAsImdyb3VwIjoibjZSNlAwcmFCTUp0ZGRFMkNqNW5WNS16VW50RU5PVWNrZFdZZmdpWk15USIsIm1lbWJlciI6IkE2RUh2X1BPRUw0ZGNOMFk1MHZBbVdmazFqQ2JwUTFmSGR5R1pCSlZNYmciLCJvd25lclNlcSI6MTAsInNlcSI6MTAsInNpZ25lciI6IkE2RUh2X1BPRUw0ZGNOMFk1MHZBbVdmazFqQ2JwUTFmSGR5R1pCSlZNYmciLCJzdGF0ZSI6Im9pNU5vZ3QxMHFhS3dqNGI3aktpNnFJLXplcGFfOUxVUWdnQnNtYzB3ZmciLCJ0eXBlIjoiY2hlY2twb2ludCIsIndhdGVybWFya3MiOnsiQTZFSHZfUE9FTDRkY04wWTUwdkFtV2ZrMWpDYnBRMWZIZHlHWkJKVk1iZyI6OSwiS2F5NjRVRzh5dkN5TGhxVTAwMEx4elllVW0wTF9oTElsNVM4a3lLV2JkYyI6NSwiXzVQbDJPUWI1VDZGUjZqaFlQbHNrdVZuRWtCNTVya1JaM1VMOEVWVzJIUSI6Miwib2JfV0paR25oakp3Z0huS1lsQjRmUTVYMEMwNW96QlVoVUxuNEFhdGVpayI6MX19",
+          "signature": "qElxHgsrtCJdaB_NokPqg9aoxdlWByTH51ipYKkQreZfLsulUW_5jdytCCNro_lBBf5LrvkHbgLdJ0G6q4BjCw",
+          "id": "Bqajs7wQNb-35A5e_4w9sWIgZ0A-VMPto0QhXfa_44k",
           "valid": false
         },
         {
@@ -3034,10 +3034,10 @@
       "checkpoints": [
         {
           "name": "A's checkpoint at ownerSeq 10",
-          "payload": "{\"covered\":\"dmOKedj7sf4Bgtw1AmMpBQ1qjxe-neZbQYjYnJGE-gw\",\"date\":1800087000,\"group\":\"n6R6P0raBMJtddE2Cj5nV5-zUntENOUckdWYfgiZMyQ\",\"member\":\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\",\"ownerSeq\":10,\"seq\":10,\"signer\":\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\",\"state\":\"tfxO9t_gFUBJBUwl1SCRI11pD61aMR3OwQ_GCgObVnY\",\"type\":\"checkpoint\",\"watermarks\":{\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\":9,\"Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc\":5,\"_5Pl2OQb5T6FR6jhYPlskuVnEkB55rkRZ3UL8EVW2HQ\":2,\"ob_WJZGnhjJwgHnKYlB4fQ5X0C05ozBUhULn4Aateik\":1}}",
-          "event": "eyJjb3ZlcmVkIjoiZG1PS2VkajdzZjRCZ3R3MUFtTXBCUTFxanhlLW5lWmJRWWpZbkpHRS1ndyIsImRhdGUiOjE4MDAwODcwMDAsImdyb3VwIjoibjZSNlAwcmFCTUp0ZGRFMkNqNW5WNS16VW50RU5PVWNrZFdZZmdpWk15USIsIm1lbWJlciI6IkE2RUh2X1BPRUw0ZGNOMFk1MHZBbVdmazFqQ2JwUTFmSGR5R1pCSlZNYmciLCJvd25lclNlcSI6MTAsInNlcSI6MTAsInNpZ25lciI6IkE2RUh2X1BPRUw0ZGNOMFk1MHZBbVdmazFqQ2JwUTFmSGR5R1pCSlZNYmciLCJzdGF0ZSI6InRmeE85dF9nRlVCSkJVd2wxU0NSSTExcEQ2MWFNUjNPd1FfR0NnT2JWblkiLCJ0eXBlIjoiY2hlY2twb2ludCIsIndhdGVybWFya3MiOnsiQTZFSHZfUE9FTDRkY04wWTUwdkFtV2ZrMWpDYnBRMWZIZHlHWkJKVk1iZyI6OSwiS2F5NjRVRzh5dkN5TGhxVTAwMEx4elllVW0wTF9oTElsNVM4a3lLV2JkYyI6NSwiXzVQbDJPUWI1VDZGUjZqaFlQbHNrdVZuRWtCNTVya1JaM1VMOEVWVzJIUSI6Miwib2JfV0paR25oakp3Z0huS1lsQjRmUTVYMEMwNW96QlVoVUxuNEFhdGVpayI6MX19",
-          "signature": "ejee0QoiUKYbD99ZPYAs1qivEL2F9na3b-kpfzOxHzyY12uIK2_dapGIolOLoXT-_Gu3b43wr37GRqgHYBY2Ag",
-          "id": "D29aelShEsTwV-ayzS8st8HcayrAldwFvoU3NaSLf9M",
+          "payload": "{\"covered\":\"dmOKedj7sf4Bgtw1AmMpBQ1qjxe-neZbQYjYnJGE-gw\",\"date\":1800087000,\"group\":\"n6R6P0raBMJtddE2Cj5nV5-zUntENOUckdWYfgiZMyQ\",\"member\":\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\",\"ownerSeq\":10,\"seq\":10,\"signer\":\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\",\"state\":\"oi5Nogt10qaKwj4b7jKi6qI-zepa_9LUQggBsmc0wfg\",\"type\":\"checkpoint\",\"watermarks\":{\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\":9,\"Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc\":5,\"_5Pl2OQb5T6FR6jhYPlskuVnEkB55rkRZ3UL8EVW2HQ\":2,\"ob_WJZGnhjJwgHnKYlB4fQ5X0C05ozBUhULn4Aateik\":1}}",
+          "event": "eyJjb3ZlcmVkIjoiZG1PS2VkajdzZjRCZ3R3MUFtTXBCUTFxanhlLW5lWmJRWWpZbkpHRS1ndyIsImRhdGUiOjE4MDAwODcwMDAsImdyb3VwIjoibjZSNlAwcmFCTUp0ZGRFMkNqNW5WNS16VW50RU5PVWNrZFdZZmdpWk15USIsIm1lbWJlciI6IkE2RUh2X1BPRUw0ZGNOMFk1MHZBbVdmazFqQ2JwUTFmSGR5R1pCSlZNYmciLCJvd25lclNlcSI6MTAsInNlcSI6MTAsInNpZ25lciI6IkE2RUh2X1BPRUw0ZGNOMFk1MHZBbVdmazFqQ2JwUTFmSGR5R1pCSlZNYmciLCJzdGF0ZSI6Im9pNU5vZ3QxMHFhS3dqNGI3aktpNnFJLXplcGFfOUxVUWdnQnNtYzB3ZmciLCJ0eXBlIjoiY2hlY2twb2ludCIsIndhdGVybWFya3MiOnsiQTZFSHZfUE9FTDRkY04wWTUwdkFtV2ZrMWpDYnBRMWZIZHlHWkJKVk1iZyI6OSwiS2F5NjRVRzh5dkN5TGhxVTAwMEx4elllVW0wTF9oTElsNVM4a3lLV2JkYyI6NSwiXzVQbDJPUWI1VDZGUjZqaFlQbHNrdVZuRWtCNTVya1JaM1VMOEVWVzJIUSI6Miwib2JfV0paR25oakp3Z0huS1lsQjRmUTVYMEMwNW96QlVoVUxuNEFhdGVpayI6MX19",
+          "signature": "qElxHgsrtCJdaB_NokPqg9aoxdlWByTH51ipYKkQreZfLsulUW_5jdytCCNro_lBBf5LrvkHbgLdJ0G6q4BjCw",
+          "id": "Bqajs7wQNb-35A5e_4w9sWIgZ0A-VMPto0QhXfa_44k",
           "valid": false
         },
         {
@@ -3079,10 +3079,10 @@
       "checkpoints": [
         {
           "name": "A's checkpoint at ownerSeq 10",
-          "payload": "{\"covered\":\"dmOKedj7sf4Bgtw1AmMpBQ1qjxe-neZbQYjYnJGE-gw\",\"date\":1800087000,\"group\":\"n6R6P0raBMJtddE2Cj5nV5-zUntENOUckdWYfgiZMyQ\",\"member\":\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\",\"ownerSeq\":10,\"seq\":10,\"signer\":\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\",\"state\":\"tfxO9t_gFUBJBUwl1SCRI11pD61aMR3OwQ_GCgObVnY\",\"type\":\"checkpoint\",\"watermarks\":{\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\":9,\"Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc\":5,\"_5Pl2OQb5T6FR6jhYPlskuVnEkB55rkRZ3UL8EVW2HQ\":2,\"ob_WJZGnhjJwgHnKYlB4fQ5X0C05ozBUhULn4Aateik\":1}}",
-          "event": "eyJjb3ZlcmVkIjoiZG1PS2VkajdzZjRCZ3R3MUFtTXBCUTFxanhlLW5lWmJRWWpZbkpHRS1ndyIsImRhdGUiOjE4MDAwODcwMDAsImdyb3VwIjoibjZSNlAwcmFCTUp0ZGRFMkNqNW5WNS16VW50RU5PVWNrZFdZZmdpWk15USIsIm1lbWJlciI6IkE2RUh2X1BPRUw0ZGNOMFk1MHZBbVdmazFqQ2JwUTFmSGR5R1pCSlZNYmciLCJvd25lclNlcSI6MTAsInNlcSI6MTAsInNpZ25lciI6IkE2RUh2X1BPRUw0ZGNOMFk1MHZBbVdmazFqQ2JwUTFmSGR5R1pCSlZNYmciLCJzdGF0ZSI6InRmeE85dF9nRlVCSkJVd2wxU0NSSTExcEQ2MWFNUjNPd1FfR0NnT2JWblkiLCJ0eXBlIjoiY2hlY2twb2ludCIsIndhdGVybWFya3MiOnsiQTZFSHZfUE9FTDRkY04wWTUwdkFtV2ZrMWpDYnBRMWZIZHlHWkJKVk1iZyI6OSwiS2F5NjRVRzh5dkN5TGhxVTAwMEx4elllVW0wTF9oTElsNVM4a3lLV2JkYyI6NSwiXzVQbDJPUWI1VDZGUjZqaFlQbHNrdVZuRWtCNTVya1JaM1VMOEVWVzJIUSI6Miwib2JfV0paR25oakp3Z0huS1lsQjRmUTVYMEMwNW96QlVoVUxuNEFhdGVpayI6MX19",
-          "signature": "ejee0QoiUKYbD99ZPYAs1qivEL2F9na3b-kpfzOxHzyY12uIK2_dapGIolOLoXT-_Gu3b43wr37GRqgHYBY2Ag",
-          "id": "D29aelShEsTwV-ayzS8st8HcayrAldwFvoU3NaSLf9M",
+          "payload": "{\"covered\":\"dmOKedj7sf4Bgtw1AmMpBQ1qjxe-neZbQYjYnJGE-gw\",\"date\":1800087000,\"group\":\"n6R6P0raBMJtddE2Cj5nV5-zUntENOUckdWYfgiZMyQ\",\"member\":\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\",\"ownerSeq\":10,\"seq\":10,\"signer\":\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\",\"state\":\"oi5Nogt10qaKwj4b7jKi6qI-zepa_9LUQggBsmc0wfg\",\"type\":\"checkpoint\",\"watermarks\":{\"A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg\":9,\"Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc\":5,\"_5Pl2OQb5T6FR6jhYPlskuVnEkB55rkRZ3UL8EVW2HQ\":2,\"ob_WJZGnhjJwgHnKYlB4fQ5X0C05ozBUhULn4Aateik\":1}}",
+          "event": "eyJjb3ZlcmVkIjoiZG1PS2VkajdzZjRCZ3R3MUFtTXBCUTFxanhlLW5lWmJRWWpZbkpHRS1ndyIsImRhdGUiOjE4MDAwODcwMDAsImdyb3VwIjoibjZSNlAwcmFCTUp0ZGRFMkNqNW5WNS16VW50RU5PVWNrZFdZZmdpWk15USIsIm1lbWJlciI6IkE2RUh2X1BPRUw0ZGNOMFk1MHZBbVdmazFqQ2JwUTFmSGR5R1pCSlZNYmciLCJvd25lclNlcSI6MTAsInNlcSI6MTAsInNpZ25lciI6IkE2RUh2X1BPRUw0ZGNOMFk1MHZBbVdmazFqQ2JwUTFmSGR5R1pCSlZNYmciLCJzdGF0ZSI6Im9pNU5vZ3QxMHFhS3dqNGI3aktpNnFJLXplcGFfOUxVUWdnQnNtYzB3ZmciLCJ0eXBlIjoiY2hlY2twb2ludCIsIndhdGVybWFya3MiOnsiQTZFSHZfUE9FTDRkY04wWTUwdkFtV2ZrMWpDYnBRMWZIZHlHWkJKVk1iZyI6OSwiS2F5NjRVRzh5dkN5TGhxVTAwMEx4elllVW0wTF9oTElsNVM4a3lLV2JkYyI6NSwiXzVQbDJPUWI1VDZGUjZqaFlQbHNrdVZuRWtCNTVya1JaM1VMOEVWVzJIUSI6Miwib2JfV0paR25oakp3Z0huS1lsQjRmUTVYMEMwNW96QlVoVUxuNEFhdGVpayI6MX19",
+          "signature": "qElxHgsrtCJdaB_NokPqg9aoxdlWByTH51ipYKkQreZfLsulUW_5jdytCCNro_lBBf5LrvkHbgLdJ0G6q4BjCw",
+          "id": "Bqajs7wQNb-35A5e_4w9sWIgZ0A-VMPto0QhXfa_44k",
           "valid": false
         },
         {
@@ -3105,7 +3105,7 @@
         {
           "kind": "regression",
           "ids": [
-            "D29aelShEsTwV-ayzS8st8HcayrAldwFvoU3NaSLf9M",
+            "Bqajs7wQNb-35A5e_4w9sWIgZ0A-VMPto0QhXfa_44k",
             "Yd7QC9gTlQZrwvoVQq5eBhnfW8nPn__w3Vn_zdZFr4Q"
           ]
         }
