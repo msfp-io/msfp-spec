@@ -76,6 +76,7 @@ FAULTS = {
     "checkpointhave": ["GR18"],     # group-sync honours have for a caller on another checkpoint (groups 3.7, 8.1)
     "cursorignored": ["GR19"],      # group-sync's after ignored: the first page again (groups 8.1)
     "cursorstrict": ["GR20"],       # an after the server never gave refused, not answered as without it (groups 8.1)
+    "cursorrestart": ["GR21"],      # as group-sync's caller, a new request from its state instead of after (groups 8.1)
     "summary": ["T1"],              # a film with the title summary video 0 removed (MSFP Media video 3.2)
     "etag": ["PB18"],               # a download's answer whose etag isn't the catalog's (MSFP Media playing 2.3)
     "head": ["M4", "F4"],           # HEAD on media answered 404, not 405 (MSFP Media fetching 2.2)

@@ -73,6 +73,7 @@ JPEG = (b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00"
 
 
 PICTURES = ("hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle")     # MSFP Media video 5.4's table
+SYNC_EVERY = 5      # seconds between this server's group-syncs (groups 6 says 10 minutes: see _sync_loop)
 SYNC_PAGE = 2       # events per group-sync answer: small, so that the suite pages (groups 8.1 says at most 500)
 TEXTS = ("subrip", "webvtt", "mov_text", "ttml", "ass", "ssa")
 
@@ -248,6 +249,7 @@ class FakeServer:
                     "codes": {}, "ownerSeq": 1, "admins": set(), "x": os.urandom(32), "profiles": {}, "mail": {},
                     "answers": {}, "answered": set()}
                 from . import hpke
+                threading.Thread(target=self._sync_loop, daemon=True).start()
                 self._group_sign("profile", name="Fake server", encryptionKey=b64u(hpke.x25519_public(self.group["x"])),
                                  nextCommitment=self.next[0].commitment)
             g = self.group
@@ -367,9 +369,67 @@ class FakeServer:
             have[p["member"]] = max(have.get(p["member"], 0), p["seq"])
         return have
 
+    def _keep_events(self, g, envs):
+        """Keeps the events that groups 3.2 lets this copy keep (under the lock)."""
+        from .groups import GroupFault, read_envelope
+        for env in envs:
+            try:
+                eid, p, _ = read_envelope(env, g["id"])
+            except GroupFault:
+                if "groupforged" not in self.faults:
+                    continue
+                eid, p = b64u(os.urandom(32)), {}
+                try:
+                    p = json.loads(unb64u(env["event"]))
+                except (ValueError, TypeError, KeyError):
+                    continue
+            if p.get("date", 0) > time.time() + 300 or p.get("signer") != p.get("member"):
+                continue
+            g["events"][eid] = (p, env)
+            if p.get("type") == "left":
+                g["members"].discard(p["member"])
+            if p.get("type") == "joined" and p["member"] in g["admins"] and isinstance(p.get("newMember"), str):
+                g["members"].add(p["newMember"])
+            if p.get("type") == "profile" and isinstance(p.get("encryptionKey"), str):
+                g["profiles"][p["member"]] = p["encryptionKey"]
+
+    def _sync_loop(self):
+        """group-sync with each paired member that can be called, every
+        SYNC_EVERY seconds: much more often than groups 6's 10 minutes, so
+        that the self-test doesn't wait; the suite leaves at GR17, and then
+        isn't called any more."""
+        while True:
+            time.sleep(SYNC_EVERY)
+            with self.lock:
+                peers = [p for p in self._paired_members() if p.inbound]
+            for p in peers:
+                self.sync_with(p)
+
+    def sync_with(self, peer):
+        """Groups 8.1 as the caller: while the answer says more, the same
+        request again with after set to its next."""
+        with self.lock:
+            g = self.group
+            first = {"group": g["id"], "have": self._have()}
+        req = first
+        for _ in range(20):
+            a = self.call(peer, "group-sync", req)
+            if a is None or a.status != 200 or not a.signed or not isinstance(a.json, dict):
+                return
+            with self.lock:
+                self._keep_events(g, (a.json.get("events") or [])[:500])
+            nxt = a.json.get("next")
+            if a.json.get("more") is not True or not isinstance(nxt, str) or not nxt:
+                return
+            if "cursorrestart" in self.faults:      # the fault: a new request, from this copy's state now
+                with self.lock:
+                    req = {"group": g["id"], "have": self._have()}
+            else:
+                req = dict(first, after=nxt)
+
     def group_call(self, call, key, peer, j, sk):
         """group-join, group-sync, group-push (groups 8)."""
-        from .groups import GroupFault, join_proof, read_envelope
+        from .groups import join_proof
         g = self.group
         if not isinstance(j, dict) or has_null(j):
             return None, b"", None
@@ -418,26 +478,7 @@ class FakeServer:
             if more:
                 ans["next"] = "%s.%d.%s" % out[-1][0]
             return 200, dumps(ans), sk
-        for env in (j.get("events") or [])[:500]:
-            try:
-                eid, p, _ = read_envelope(env, g["id"])
-            except GroupFault:
-                if "groupforged" not in self.faults:
-                    continue
-                eid, p = b64u(os.urandom(32)), {}
-                try:
-                    p = json.loads(unb64u(env["event"]))
-                except (ValueError, TypeError, KeyError):
-                    continue
-            if p.get("date", 0) > time.time() + 300 or p.get("signer") != p.get("member"):
-                continue
-            g["events"][eid] = (p, env)
-            if p.get("type") == "left":
-                g["members"].discard(p["member"])
-            if p.get("type") == "joined" and p["member"] in g["admins"] and isinstance(p.get("newMember"), str):
-                g["members"].add(p["newMember"])
-            if p.get("type") == "profile" and isinstance(p.get("encryptionKey"), str):
-                g["profiles"][p["member"]] = p["encryptionKey"]
+        self._keep_events(g, (j.get("events") or [])[:500])
         from .groups import MAIL_LABEL
         for m in (j.get("mail") or [])[:100]:
             try:

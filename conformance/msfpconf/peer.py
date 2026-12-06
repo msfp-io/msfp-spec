@@ -2,6 +2,7 @@
 under --plain-http) that answers the server under test as a core 0 peer
 would, checks each of its requests as core 6.4 says, and records them."""
 
+import hashlib
 import http.server
 import os
 import re
@@ -305,22 +306,38 @@ class PeerServer:
             return 200, b"{}"
         return 404, NOT_FOUND
 
+    SYNC_PAGE = 1   # events per group-sync answer: one, so that a server lacking two of them pages (GR21)
+
     def _group_sync(self, j):
-        """Groups 8.1: the events this suite signed that the caller lacks."""
+        """Groups 8.1: the events this suite signed that the caller lacks, by
+        member, seq and ID, in pages of SYNC_PAGE; next names the last event
+        sent (member.seq.ID), and an after not of that form is answered as
+        without it."""
         import base64
         import json as _json
         have = j.get("have") if isinstance(j.get("have"), dict) else {}
-        out = []
+        out, mine = [], {}
         for env in self.group_events:
             p = _json.loads(base64.urlsafe_b64decode(env["event"] + "=" * (-len(env["event"]) % 4)))
-            if p.get("group") == j.get("group") and p.get("seq", 0) > have.get(p.get("member"), 0):
-                out.append(env)
-        mine = {}
-        for env in self.group_events:
-            p = _json.loads(base64.urlsafe_b64decode(env["event"] + "=" * (-len(env["event"]) % 4)))
-            if p.get("group") == j.get("group"):
-                mine[p["member"]] = max(mine.get(p["member"], 0), p["seq"])
-        return 200, dumps({"events": out, "mail": [], "have": mine, "more": False})
+            if p.get("group") != j.get("group"):
+                continue
+            mine[p["member"]] = max(mine.get(p["member"], 0), p["seq"])
+            seen = have.get(p.get("member"), 0)
+            if p.get("seq", 0) > (seen if isinstance(seen, int) else 0):
+                eid = b64u(hashlib.sha256(base64.urlsafe_b64decode(env["event"] + "=" * (-len(env["event"]) % 4))).digest())
+                out.append(((p["member"], p["seq"], eid), env))
+        out.sort(key=lambda x: x[0])
+        after = j.get("after")
+        m = re.fullmatch(r"([A-Za-z0-9_-]+)\.([0-9]+)\.([A-Za-z0-9_-]+)", after) if isinstance(after, str) else None
+        if m:
+            pos = (m.group(1), int(m.group(2)), m.group(3))
+            out = [x for x in out if x[0] > pos]
+        more = len(out) > self.SYNC_PAGE
+        out = out[:self.SYNC_PAGE]
+        ans = {"events": [e for _, e in out], "mail": [], "have": mine, "more": more}
+        if more:
+            ans["next"] = "%s.%d.%s" % out[-1][0]
+        return 200, dumps(ans)
 
     # ---- this suite as the owning server: the server under test plays its films ----------
 

@@ -16,6 +16,7 @@ EVENT_LABEL = b"msfp-group-event-1\n"
 MAIL_LABEL = b"msfp-group-mail-1\n"
 JOIN_LABEL = b"msfp-group-join-1\n"
 MAX_PAYLOAD = 4096
+SYNC_WAIT = 13 * 60    # GR21: a server calls group-sync every 10 minutes, give or take a fifth (groups 6)
 
 
 class GroupFault(ValueError):
@@ -554,6 +555,71 @@ class GroupChecks:
         self.check("GR16", "groups 3.1", "an event whose payload is over 4,096 bytes: not kept", too_big)
 
         self.mail_checks(gid, st, seq, mine, push, kept_seq)
+
+        def sync_caller():
+            """The server as group-sync's caller: the suite signs 3 notes it
+            doesn't push, and serves them one per page (peer.SYNC_PAGE); the
+            server's own group-sync, every 10 minutes or so, takes them."""
+            if not self.inbound:
+                raise Skip("the suite says it can't be called: no group-sync reaches it")
+            seq[0] = kept_seq()
+            notes = [self.sign_event(mine("x-conformance", note="for the server's group-sync, %d of 3" % (i + 1)))[0]
+                     for i in range(3)]
+            last = seq[0]
+            t0 = time.time()
+            with self.peer.lock:
+                self.peer.group_events.extend(notes)
+            kept = False
+            try:
+                while time.time() < t0 + SYNC_WAIT:
+                    if kept_seq() >= last:
+                        kept = True
+                        break
+                    time.sleep(5)
+            finally:
+                if not kept:
+                    # Never served again: the suite's next event takes these seqs.
+                    with self.peer.lock:
+                        self.peer.group_events[:] = [e for e in self.peer.group_events if e not in notes]
+            calls = [r for r in self.peer.since(t0, call="group-sync")
+                     if r.get("key") in self.server_keys and isinstance(r.get("json"), dict)]
+            if not calls:
+                raise Skip("no group-sync of the server's reached the suite in %d s (groups 6: every 10 minutes, with one "
+                           "member chosen at random)" % SYNC_WAIT)
+            first, chains = None, 0
+            for i, r in enumerate(calls):
+                j = r["json"]
+                if "after" not in j:
+                    first = j
+                try:
+                    ans = json.loads(r.get("answer") or b"")
+                except ValueError:
+                    continue
+                if ans.get("more") is not True:
+                    continue
+                chains += 1
+                if i + 1 == len(calls):
+                    if kept:
+                        break   # what this answer left came by group-push meanwhile
+                    raise Fail("after an answer with more true, the server didn't call group-sync again")
+                nj = calls[i + 1]["json"]
+                if nj.get("after") != ans.get("next"):
+                    raise Fail("after an answer with more true and next %r, the server's next group-sync has after %r "
+                               "(groups 8.1: the answer's next)" % (ans.get("next"), nj.get("after")))
+                if first is not None and (nj.get("have") != first.get("have") or nj.get("checkpoint") != first.get("checkpoint")):
+                    raise Fail("going on, the server's group-sync has have %s and checkpoint %r, not its first call's %s "
+                               "and %r (groups 8.1: the same as in the first call)"
+                               % (json.dumps(nj.get("have"), sort_keys=True), nj.get("checkpoint"),
+                                  json.dumps(first.get("have"), sort_keys=True), first.get("checkpoint")))
+            if not kept:
+                raise Fail("the server called group-sync %d time(s) but didn't keep the 3 notes it lacked" % len(calls))
+            if not chains:
+                raise Skip("the 3 notes were kept, but no group-sync of the server's took a page with more true "
+                           "(they came another way)")
+            return "%d group-sync call(s), going on with after and its first call's have and checkpoint; the 3 notes kept" \
+                % len(calls)
+        self.check("GR21", "groups 6, 8.1", "the server as group-sync's caller: it goes on from next with after, and the "
+                   "have and checkpoint of its first call", sync_caller)
 
         def leave():
             seq[0] = kept_seq()
