@@ -282,9 +282,10 @@ MSFP Media's playing and fetching as it carries them: the purpose scan,
 the refusal of a capability list, a scan answer's `scanBytes`, a scan
 ticket's names and reads, and what a caller keeps of `limits`
 (`playback.json` and `media.json`, playback sections 2, 5 and 8, media
-section 4.2), and a group's events and the state they give, a code with
-a group, `group-join`'s proof and a sealed request mail (`groups.json`,
-groups sections 2, 3, 5 and 8.4). MSFP Media's own cases, which hold
+section 4.2), and a group's events and the state they give, overflow
+proofs, a checkpoint, retirement lines and proofs against the owner, a
+code with a group, `group-join`'s proof and a sealed request mail
+(`groups.json`, groups sections 2, 3, 5 and 8.4). MSFP Media's own cases, which hold
 under any carrier, are in
 [its vectors](https://github.com/msfp-io/msfp-media/tree/main/vectors).
 They come from the

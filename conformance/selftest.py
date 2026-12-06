@@ -73,6 +73,7 @@ FAULTS = {
     "badstop": ["VW1"],             # a stop with a negative position (MSFP Media playing 4)
     "groupforged": ["GR13"],        # a group event whose signature doesn't verify kept (groups 3.2)
     "mailforged": ["GM3"],          # a mail whose signature doesn't verify kept (groups 5)
+    "checkpointhave": ["GR18"],     # group-sync honours have for a caller on another checkpoint (groups 3.7, 8.1)
     "summary": ["T1"],              # a film with the title summary video 0 removed (MSFP Media video 3.2)
     "etag": ["PB18"],               # a download's answer whose etag isn't the catalog's (MSFP Media playing 2.3)
     "head": ["M4", "F4"],           # HEAD on media answered 404, not 405 (MSFP Media fetching 2.2)
@@ -299,6 +300,30 @@ def vectors():
     except ValueError as e:
         opened = "not opened: %s" % e
     expect("groups mail", m["name"], m["opened"], opened)
+
+    # Proposal 20 (groups 3.2, 3.7): overflow, a checkpoint, lines.
+    from msfpconf.groups import covered_hash, lines_of, overflow_day, owner_proofs, read_checkpoints, selected_of
+    import hashlib
+    env = lambda c: {"event": c["event"], "signature": c["signature"]}
+    for c in gv["overflow"]:
+        day = overflow_day(c["member"], gid, [env(e) for e in c["events"]])
+        expect("groups overflow", c["name"], (c["overflow"], c.get("day")), (day is not None, day))
+    cp = gv["checkpoint"]
+    try:
+        _, p, _ = read_envelope(env(cp["event"]), gid)
+    except GroupFault as e:
+        p = {"type": "not kept: %s" % e}
+    expect("groups checkpoint", "type", "checkpoint", p.get("type"))
+    expect("groups checkpoint", "state", p.get("state"), b64u(hashlib.sha256(cp["document"].encode()).digest()))
+    expect("groups checkpoint", "covered", p.get("covered"), covered_hash(cp["coveredIds"]))
+    a_key = gv["keys"]["a"]
+    for c in gv["lines"]:
+        cps = read_checkpoints([env(e) for e in c["checkpoints"]], gid, a_key)
+        expect("groups lines", c["name"], len(c["checkpoints"]), len(cps))
+        expect("groups lines", c["name"], c["lines"], lines_of(cps))
+        expect("groups lines", c["name"], c["selected"], selected_of(cps))
+        expect("groups lines", c["name"], sorted((x["kind"], x["ids"]) for x in c["proofs"]), owner_proofs(cps))
+        expect("groups lines", c["name"] + " (reversed)", c["lines"], lines_of(cps[::-1]))
     return bad
 
 

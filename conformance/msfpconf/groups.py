@@ -65,6 +65,83 @@ def read_envelope(env, group=None):
     return eid, p, raw
 
 
+# ---- proposal 20 (groups 3.2, 3.7): overflow, checkpoints, lines ---------------------------
+
+def overflow_day(member, group, envelopes):
+    """Groups 3.2: the earliest UTC day the member's events prove overflow
+    on (more than 100 of one day, or more than 10 profiles; checkpoint and
+    left left out), each signed with the member's key (its member ID: no
+    rotation here); None when they prove none."""
+    all_, profiles, seen = {}, {}, set()
+    for env in envelopes:
+        try:
+            eid, p, _ = read_envelope(env, group)
+        except GroupFault:
+            continue
+        if p["member"] != member or p["signer"] != member or eid in seen:
+            continue
+        seen.add(eid)
+        if p["type"] in ("checkpoint", "left"):
+            continue
+        day = time.strftime("%Y-%m-%d", time.gmtime(p["date"]))
+        all_[day] = all_.get(day, 0) + 1
+        if p["type"] == "profile":
+            profiles[day] = profiles.get(day, 0) + 1
+    days = sorted(d for d, n in all_.items() if n > 100 or profiles.get(d, 0) > 10)
+    return days[0] if days else None
+
+
+def covered_hash(ids):
+    """Groups 3.7: SHA-256 of the covered events' IDs, 32 bytes each, in order."""
+    return b64u(hashlib.sha256(b"".join(unb64u(i, 32) for i in ids)).digest())
+
+
+def read_checkpoints(envelopes, group, owner):
+    """The checkpoints signed by the owner (at every ownerSeq here), as
+    (id, ownerSeq, {member: watermark})."""
+    out = []
+    for env in envelopes:
+        try:
+            eid, p, _ = read_envelope(env, group)
+        except GroupFault:
+            continue
+        wm = p.get("watermarks")
+        if p["type"] != "checkpoint" or p["signer"] != owner or p["member"] != owner \
+                or not isinstance(p.get("ownerSeq"), int) or not isinstance(wm, dict):
+            continue
+        out.append((eid, p["ownerSeq"], {m: v for m, v in wm.items() if isinstance(v, int) and v >= 1}))
+    return out
+
+
+def lines_of(cps):
+    """Groups 3.7: each member's line, the highest watermark any checkpoint gives it."""
+    lines = {}
+    for _, _, wm in cps:
+        for m, v in wm.items():
+            lines[m] = max(lines.get(m, 0), v)
+    return lines
+
+
+def selected_of(cps):
+    """Groups 3.7: the highest ownerSeq, then the lowest ID."""
+    return min(cps, key=lambda c: (-c[1], c[0]))[0] if cps else None
+
+
+def owner_proofs(cps):
+    """Groups 3.7: pairs that prove the owner misbehaved, as (kind, [id, id]) sorted."""
+    out = []
+    for i, a in enumerate(cps):
+        for b in cps[i + 1:]:
+            pair = sorted([a[0], b[0]])
+            if a[1] == b[1]:
+                out.append(("equivocation", pair))
+                continue
+            lo, hi = (a, b) if a[1] < b[1] else (b, a)
+            if any(m in lo[2] and v < lo[2][m] for m, v in hi[2].items()):
+                out.append(("regression", pair))
+    return sorted(out)
+
+
 class GroupChecks:
     """Mixed into Suite."""
 
@@ -274,6 +351,24 @@ class GroupChecks:
             return "no events"
         self.check("GR10", "groups 8.1", "group-sync with the server's own have: no events (only what the caller lacks)",
                    sync_full, "SHOULD")
+
+        def sync_other_checkpoint():
+            a = self.group_call("group-sync", {"group": gid, "have": st["have"], "checkpoint": b64u(os.urandom(32))})
+            self.signed(a, 200)
+            got = set()
+            for env in a.json.get("events") or []:
+                try:
+                    eid, _, _ = read_envelope(env, gid)
+                except GroupFault as e:
+                    raise Fail(str(e))
+                got.add(eid)
+            missing = [e for e in st["all"] if e not in got]
+            if missing and not a.json.get("more"):
+                raise Fail("%d event(s) of the list missing, more false: a caller whose checkpoint isn't the server's gets "
+                           "each member's events from its line on, whatever have says" % len(missing))
+            return "%d event(s) sent again%s" % (len(got), ", with state" if "state" in a.json else "")
+        self.check("GR18", "groups 3.7, 8.1", "group-sync naming a checkpoint the server doesn't select: the events again "
+                   "from each member's line, whatever have says", sync_other_checkpoint)
 
         now = int(time.time())
         seq = [0]

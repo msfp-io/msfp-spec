@@ -2253,7 +2253,7 @@ generator also checks them.
 | [`strict.json`](../../vectors/v0/strict.json), `bases` | values of the discovery document's `base`, with their verdicts (section 11) |
 | [`playback.json`](../../vectors/v0/playback.json), `requests`, `deliveries`, `answers`, `scans` and `limits` | what MSFP decides of MSFP Media's playing as it carries it: the purpose `scan`, the refusal of a capability list, a scan answer's `scanBytes`, a scan's limits and reads, and what a caller keeps of `limits` ([playback](playback.md) sections 2, 5 and 8) |
 | [`media.json`](../../vectors/v0/media.json), `names` and `scans` | the names a scan ticket opens, and the answers to a scan's fetches past its cap ([media section 4.2](media.md#42-scans)) |
-| `groups.json` | a group's events, valid and not, with their reasons and the state a copy computes; a code with a group; a request mail sealed with HPKE, with the recipient's key to open it ([groups](groups.md)) |
+| `groups.json` | a group's events, valid and not, with their reasons and the state a copy computes; overflow proofs, a checkpoint with its state document, retirement lines, the selected checkpoint and proofs against the owner; a code with a group; a request mail sealed with HPKE, with the recipient's key to open it ([groups](groups.md)) |
 
 MSFP Media's own cases, which hold under any carrier, are in
 [its vectors](https://github.com/msfp-io/msfp-media/tree/main/vectors):

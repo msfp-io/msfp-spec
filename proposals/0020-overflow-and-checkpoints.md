@@ -102,8 +102,13 @@ what a late proof does.
 
 - **Specification**: groups.md, above.
 - **Vectors and conformance**: [vectors/v0/groups.json](../vectors/v0/groups.json)
-  and the conformance suite's groups module don't cover overflow proofs,
-  checkpoints, lines or `group-sync`'s `checkpoint` and `state` yet.
+  has `overflow`, `checkpoint` (a state document, `state` and `covered`)
+  and `lines` (lines, the selected checkpoint, proofs against the owner),
+  checked by tools/vectors and read again by the conformance suite's own
+  readers. Against a server, the suite checks `group-sync` naming a
+  checkpoint the server doesn't select (GR18). It doesn't push an
+  overflow at a server: the suite would be out of the group, and its
+  later group checks with it.
 - **Overfin** (msfp-go) and **the plugin** (msfp-dotnet): both keep
   groups' events; each needs the overflow proof, the checkpoint event and
   its document, the line, the selection, what a copy keeps, and the new

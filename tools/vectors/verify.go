@@ -324,6 +324,8 @@ func verifyAll(read func(string) []byte) []error {
 			bad("v0/groups.json: opened has no %s", k)
 		}
 	}
+	// Proposal 20 (groups sections 3.2 and 3.7): read back from the file.
+	errs = append(errs, verifyCheckpoints(gf)...)
 	// MSFP's carrier vectors of MSFP Media: each part checks its own in
 	// its own file (verify_rev_<part>.go).
 	errs = append(errs, verifyRevMedia(read)...)

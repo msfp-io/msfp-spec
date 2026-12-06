@@ -422,7 +422,7 @@ state document of that replay (below), and signs `checkpoint` with:
 - `state`: SHA-256 of the state document's bytes, base64url.
 - `covered`: SHA-256 of the IDs of the events between each raised
   member's line and its watermark (32 bytes each, decoded), sorted by
-  member ID, then `seq`, base64url.
+  member ID, then `seq`, then ID, base64url.
 
 An event is at most 4,096 bytes, so a checkpoint raises about 60 members
 at most: a group with more needs several, one after another, each with
@@ -440,7 +440,7 @@ Checkpoints count toward no cap (section 3.2).
 | `owner` | string | the owner's member ID |
 | `heir` | string | the heir's member ID; absent: none |
 | `name`, `settings` | | in force (section 3.3) |
-| `members` | array | the members, sorted by member ID, each an object: `id` (its member ID), `seq` (its last replayed event), `date` (that event's `date`), `admin` (the `ownerSeq` that named it admin; absent: not admin), `joined` (the ID of the `joined` that named it; absent for the founder) |
+| `members` | array | the members, sorted by member ID, each an object: `id` (its member ID), `seq` (its last replayed event; 0: none yet), `date` (that event's `date`; 0: none), `admin` (the `ownerSeq` that named it admin; absent: not admin), `joined` (the ID of the `joined` that named it; absent for the founder) |
 | `bans` | array | the IDs of the `banned` events in force |
 | `out` | array | the member IDs out of the group by a proof (section 3.2), with the proof's kind: `equivocation` or `overflow` |
 
@@ -879,9 +879,10 @@ event. A member that accepts
   [core section 18](core.md#18-open-questions), item 3, asks for before
   version 1.
 
-Test vectors: [vectors/v0/groups.json](../../vectors/v0/groups.json)
-(events valid and not, the state they give, a code with a group, a mail
-sealed with HPKE); the codes' cases are in
+Test vectors: `overflow`, `checkpoint` and `lines` (sections 3.2 and
+3.7) in [vectors/v0/groups.json](../../vectors/v0/groups.json), with
+its events valid and not, the state they give, a code with a group and
+a mail sealed with HPKE; the codes' cases are in
 [vectors/v0/strict.json](../../vectors/v0/strict.json).
 
 ## 12. Open questions

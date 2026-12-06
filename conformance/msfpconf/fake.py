@@ -391,6 +391,10 @@ class FakeServer:
             return None, b"", None
         if call == "group-sync":
             have = j.get("have") if isinstance(j.get("have"), dict) else {}
+            # This group has no checkpoint: a caller naming one isn't on this
+            # copy's, and gets every event from line 0 (groups 3.7, 8.1).
+            if isinstance(j.get("checkpoint"), str) and "checkpointhave" not in self.faults:
+                have = {}
             out = sorted((((p["member"], p["seq"]), e) for p, e in g["events"].values()
                           if p["seq"] > (have.get(p["member"]) if is_int(have.get(p["member"])) else 0)),
                          key=lambda x: x[0])     # an equivocation has two of one (member, seq)
