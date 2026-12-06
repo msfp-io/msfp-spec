@@ -705,16 +705,29 @@ Request:
 | `have` | object | yes | per member ID, the highest `seq` the caller keeps of that member |
 | `mail` | array of string | no | the `id`s of the mails the caller keeps, at most 1,000 |
 | `checkpoint` | string | no | the ID of the caller's selected checkpoint (section 3.7); absent: none |
+| `after` | string | no | the `next` of the previous answer, to go on from there (below) |
 
 Answer `200`:
 
 | Field | Type | Content |
 |-------|------|---------|
 | `events` | array | envelopes the caller lacks, sorted by member ID, then by `seq`, before the cap of at most 500, so that no member's events come with a gap the receiver could fill. When the caller's `checkpoint` isn't the receiver's selected one, they start with the receiver's kept checkpoints and the events it keeps at or below the line (section 3.7, "What a copy keeps"), and a member's events above the line follow from its line on, whatever `have` says |
-| `state` | string | when the caller's `checkpoint` isn't the receiver's selected one: base64url of that one's state document |
+| `state` | string | when the caller's `checkpoint` isn't the receiver's selected one, and the request has no `after`: base64url of that one's state document |
 | `mail` | array | mails the caller lacks |
 | `have` | object | the receiver's own, as in the request |
 | `more` | boolean | `true`: there is more; call again |
+| `next` | string | when `more` is `true`: where the next call goes on from, at most 256 characters, opaque to the caller |
+
+**Going on.** While `more` is `true`, the caller calls again with `after`
+set to the answer's `next`, and the same `checkpoint` and `have` as in
+the first call, even once it selects the checkpoint that first answer
+brought. The receiver goes on after the last event it sent, in the same
+order, so that no page is lost to the caller's state having changed
+between calls. `next` is the receiver's own: it can, for example, name
+the last event sent (its place in the order, member, `seq` and ID), so
+that the receiver keeps nothing between calls. A receiver that can't go
+on from an `after` (its selected checkpoint changed meanwhile, or the
+value isn't one of its own) answers as without it.
 
 The caller then pushes what the receiver lacks (`group-push`).
 
@@ -938,3 +951,9 @@ part ([proposal 20](../../proposals/0020-overflow-and-checkpoints.md)):
 12. **Leaving and moving** (sections 3.2 and 7): no cap refuses a
     member's `left`; a group whose owner is gone or frozen moves to a
     new one, member by member.
+13. **`group-sync` goes on from a cursor** (section 8.1): an answer with
+    `more` gives `next`, and the caller passes it back as `after` with
+    the request it started with. Without it, a caller that took a new
+    checkpoint from the first page asked by `have` next, and never got
+    the rest of the retired events: names, keys and bans could be
+    missing from its copy.

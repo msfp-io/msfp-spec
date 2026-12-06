@@ -1,6 +1,9 @@
 # Proposal 20: Overflow as a proof, and checkpoints
 
-Status: Adopted 2026-12-06, written into spec/v0 (groups.md).
+Status: Adopted 2026-12-06, written into spec/v0 (groups.md). The same
+day, `group-sync` gained a cursor (`next` and `after`, decision 13):
+without it, a copy that took a new checkpoint from an answer's first
+page never got the rest of the retired events.
 
 Builds on [proposal 12](0012-groups.md) (groups). Comes from an external
 review of version 0 (a language model's, 2026-12-06), whose findings were
