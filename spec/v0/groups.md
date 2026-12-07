@@ -419,9 +419,10 @@ its line. Only the events of that replay count toward the proofs and
 the caps of a day of sections 3.2 and 3.5 in it: a proof among later
 events takes its member out in the replays that follow, never in this
 document, and a retired event counts toward no cap there. Besides those
-events, the replay reads only the members' keys (their `rotated` and
-`revoked` events, kept for good, section 3.6), so that the copies that
-check it (below) see exactly what the owner saw. It writes the
+events, the replay reads only the members' keys and the bans in force
+(their `rotated`, `revoked` and `banned` events, which every copy keeps,
+section 3.6), so that the copies that check it (below) see exactly what
+the owner saw. It writes the
 state document of that replay (below), and signs `checkpoint` with:
 
 - `watermarks`: each member it raises, with its watermark, higher than
@@ -490,7 +491,7 @@ owner misbehaved:
   document, or among which one is of a member it doesn't raise, above
   its member's watermark, or at or below its member's `seq` in the
   `from` document. The replay is of those events
-  alone, with the members' keys. Only a copy that still holds
+  alone, with the members' keys and the bans in force. Only a copy that still holds
   those events can make this one; it passes them on with the proof, so
   that any copy can check it alone. A copy that can't check each of
   those events' signatures against its member's keys (a `rotated` it
@@ -1036,7 +1037,8 @@ part ([proposal 20](../../proposals/0020-overflow-and-checkpoints.md)):
     the covered events by pages, so that every copy can check it, and
     every copy freezes the owner.
 17. **A checkpoint's document reads nothing else** (section 3.7): besides
-    its own events, only the members' keys; a retired event counts
+    its own events, only the members' keys and the bans in force; a
+    retired event counts
     toward no cap of a day in it. A copy that dropped retired events
     would otherwise rank the covered `joined` events differently and
     find a wrong document in an honest owner's checkpoint. The cost: on
