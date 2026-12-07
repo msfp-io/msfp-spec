@@ -856,9 +856,11 @@ Answer `200`:
 The caller goes on as with `group-sync` (section 8.1). A receiver that
 can't go on from an `after` answers as without it; one that doesn't hold
 that proof answers the signed `404` `not-found`. Once it has every
-page, the caller checks the proof as section 3.7 says: the documents'
-SHA-256 against the checkpoints' `state`, the events' IDs against
-`covered`, then the replay. A proof that doesn't hold is dropped, and
+page, the caller checks the proof as section 3.7 says: the checkpoint's
+signature against the owner's key (an event of that type another member
+signed is no checkpoint and proves nothing), the documents' SHA-256
+against the checkpoints' `state`, the events' IDs against `covered`,
+then the replay. A proof that doesn't hold is dropped, and
 the member that sent it isn't asked for it again until it names it in a
 later `proofs`.
 

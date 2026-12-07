@@ -427,8 +427,36 @@ class FakeServer:
             else:
                 req = dict(first, after=nxt)
 
+    def _fetch_proofs(self, peer, ids):
+        """Groups 6, 8.5: the proofs a member named, fetched with
+        group-proof, by pages. This fake signs every checkpoint of its group
+        and never over a wrong document: a proof is about one of its own
+        and can't hold, or about another's, which proves nothing (groups
+        3.7). So it keeps none, unless at fault."""
+        g = self.group
+        for cid in ids:
+            req, proof = {"group": g["id"], "checkpoint": cid}, None
+            for _ in range(50):
+                a = self.call(peer, "group-proof", req)
+                if a is None or a.status != 200 or not a.signed or not isinstance(a.json, dict):
+                    proof = None
+                    break
+                if proof is None:
+                    proof = dict(a.json, events=list(a.json.get("events") or []))
+                else:
+                    proof["events"] += list(a.json.get("events") or [])
+                nxt = a.json.get("next")
+                if a.json.get("more") is not True or not isinstance(nxt, str) or not nxt:
+                    break
+                req = {"group": g["id"], "checkpoint": cid, "after": nxt}
+            if proof is not None and "proofkept" in self.faults:     # the fault: any proof fetched kept, and named
+                proof.pop("next", None)
+                proof["more"] = False
+                with self.lock:
+                    g.setdefault("proofs", {})[cid] = proof
+
     def group_call(self, call, key, peer, j, sk):
-        """group-join, group-sync, group-push (groups 8)."""
+        """group-join, group-sync, group-push, group-proof (groups 8)."""
         from .groups import join_proof
         g = self.group
         if not isinstance(j, dict) or has_null(j):
@@ -450,6 +478,13 @@ class FakeServer:
         # Heard on group-sync and group-push: a member, in this copy (groups 8).
         if g is None or j.get("group") != g["id"] or b64u(key) not in g["members"]:
             return None, b"", None
+        if call == "group-proof":
+            # Groups 8.5: the proof this copy holds, in one page; any other,
+            # the signed 404 not-found.
+            if "proof200" in self.faults:       # the fault: a 200 with nothing, for a proof it doesn't hold
+                return 200, dumps({"events": [], "more": False}), sk
+            held = g.get("proofs", {}).get(j.get("checkpoint")) if isinstance(j.get("checkpoint"), str) else None
+            return (200, dumps(held), sk) if held is not None else (404, NF, sk)
         if call == "group-sync":
             have = j.get("have") if isinstance(j.get("have"), dict) else {}
             # This group has no checkpoint: a caller naming one isn't on this
@@ -477,7 +512,17 @@ class FakeServer:
             ans = {"events": [e for _, e in out], "mail": mail, "have": self._have(), "more": more}
             if more:
                 ans["next"] = "%s.%d.%s" % out[-1][0]
+            if g.get("proofs"):
+                ans["proofs"] = sorted(g["proofs"])
             return 200, dumps(ans), sk
+        named = j.get("proofs")
+        if named is not None:
+            if "proofpush400" in self.faults:   # the fault: a group-push naming proofs refused as invalid
+                return 400, BAD, sk
+            if isinstance(named, list) and "proofnofetch" not in self.faults:   # the fault: never fetched
+                ids = [x for x in named[:16] if isinstance(x, str) and x not in g.get("proofs", {})]
+                if ids:
+                    threading.Thread(target=self._fetch_proofs, args=(peer, ids), daemon=True).start()
         self._keep_events(g, (j.get("events") or [])[:500])
         from .groups import MAIL_LABEL
         for m in (j.get("mail") or [])[:100]:
@@ -865,7 +910,7 @@ class FakeServer:
         if peer.state != "paired":
             return 404, NF, sk
         on = self.parts_on(peer)
-        if call in ("group-join", "group-sync", "group-push"):
+        if call in ("group-join", "group-sync", "group-push", "group-proof"):
             if "groups" not in on:
                 return (404, NS, sk) if call == "group-join" else (None, b"", None)
             return self.group_call(call, key, peer, j, sk)

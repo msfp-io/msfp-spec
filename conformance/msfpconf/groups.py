@@ -10,7 +10,7 @@ import os
 import time
 
 from . import ed25519
-from .wire import b64u, dumps, parse_code_group, unb64u
+from .wire import b64u, dumps, is_int, parse_code_group, unb64u
 
 EVENT_LABEL = b"msfp-group-event-1\n"
 MAIL_LABEL = b"msfp-group-mail-1\n"
@@ -553,6 +553,70 @@ class GroupChecks:
         def too_big():
             return refused("a payload over 4,096 bytes", mine("x-conformance", note="x" * 4200))
         self.check("GR16", "groups 3.1", "an event whose payload is over 4,096 bytes: not kept", too_big)
+
+        def proof_unknown():
+            a = self.group_call("group-proof", {"group": gid, "checkpoint": b64u(os.urandom(32))})
+            self.signed(a, 404, "not-found")
+            return "the signed 404 not-found"
+        self.check("GR22", "groups 8.5", "group-proof about a checkpoint the server holds no proof of: the signed 404 "
+                   "not-found", proof_unknown)
+
+        def member_proof():
+            """A member's checkpoint proves nothing against the owner (groups
+            3.7): the suite signs one over a made-up document, with its own
+            kept events as covered, and names it in a group-push; the server
+            fetches it with group-proof, and neither keeps it nor names it."""
+            if not self.inbound:
+                raise Skip("the suite says it can't be called: the server can't fetch the proof from it")
+            server = next((p["member"] for p in st["all"].values() if p["type"] == "founded"), None)
+            owner_seq = max([p.get("ownerSeq", 0) for p in st["all"].values() if is_int(p.get("ownerSeq"))] + [1])
+            top = kept_seq()
+            covered = []
+            for env in self.peer.group_events:
+                try:
+                    eid, p, _ = read_envelope(env, gid)
+                except GroupFault:
+                    continue
+                if p["member"] == me and 1 <= p["seq"] <= top:
+                    covered.append(((p["seq"], eid), env))
+            covered.sort(key=lambda x: x[0])
+            if not covered:
+                raise Skip("the server keeps none of the suite's events to cover")
+            doc = dumps({"group": gid, "ownerSeq": owner_seq + 1, "owner": server, "name": "x-conformance, a made-up document",
+                         "settings": {"waitDays": 3, "capPerDay": 5}, "members": [], "bans": [], "out": []})
+            # A seq far above the line: never kept as an event, whatever happens to the proof.
+            cp, cid = self.sign_event({"group": gid, "type": "checkpoint", "signer": me, "member": me, "seq": 10 ** 6,
+                                       "date": now, "ownerSeq": owner_seq + 1, "watermarks": {me: top},
+                                       "state": b64u(hashlib.sha256(doc).digest()),
+                                       "covered": covered_hash([i for (_, i), _ in covered])})
+            with self.peer.lock:
+                self.peer.group_proofs[cid] = {"checkpoints": [cp], "state": b64u(doc),
+                                               "events": [e for _, e in covered], "more": False}
+            t0 = time.time()
+            a = self.group_call("group-push", {"group": gid, "proofs": [cid]})
+            self.signed(a, 200)
+            if a.json != {}:
+                raise Fail("group-push's 200 isn't {} (groups 8.2): %r" % a.body[:80])
+            fetched = []
+            while time.time() < t0 + 30 and not fetched:
+                time.sleep(1)
+                fetched = [r for r in self.peer.since(t0, call="group-proof") if r.get("key") in self.server_keys]
+            if not fetched:
+                raise Fail("the server didn't call group-proof on the suite within 30 s of a group-push naming a checkpoint "
+                           "in proofs (groups 6, 8.5: a member that lacks it fetches it from the member that named it)")
+            asked = [r["json"].get("checkpoint") for r in fetched if isinstance(r.get("json"), dict)]
+            if cid not in asked:
+                raise Fail("the server's group-proof asked for %r, not the checkpoint named, %s" % (asked, cid))
+            time.sleep(2)
+            a = self.group_call("group-sync", {"group": gid, "have": {}})
+            self.signed(a, 200)
+            named = a.json.get("proofs")
+            if isinstance(named, list) and cid in named:
+                raise Fail("the server keeps the proof and names it in group-sync's proofs: a checkpoint signed by a "
+                           "member, not the owner, proves nothing (groups 3.7)")
+            return "fetched with group-proof (%d call(s)); not kept, not named in group-sync's proofs" % len(fetched)
+        self.check("GR23", "groups 3.7, 6, 8.5", "a proof about a member's checkpoint, named in group-push: fetched with "
+                   "group-proof, then neither kept nor named", member_proof)
 
         self.mail_checks(gid, st, seq, mine, push, kept_seq)
 

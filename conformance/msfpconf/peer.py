@@ -60,6 +60,7 @@ class PeerServer:
         self.server_prev = None         # (key bytes, until)
         self.playbacks = {}             # the server playing this suite's films: id -> see _play
         self.group_events = []          # envelopes this suite signed, for the server's group-sync
+        self.group_proofs = {}          # checkpoint ID -> group-proof's answer, for the server's group-proof (GR23)
         self.tickets = {}               # ticket -> playback id
 
     # ---- listeners --------------------------------------------------------------
@@ -230,7 +231,7 @@ class PeerServer:
             j = vals.get("json") if isinstance(vals.get("json"), dict) else None
             known = call in ("pair", "hello", "rotate", "revoke", "libraries", "titles", "play", "progress", "stop",
                              "previews") \
-                or (call in ("group-push", "group-sync") and self.suite.group_on())
+                or (call in ("group-push", "group-sync", "group-proof") and self.suite.group_on())
             if not known or vals["refuse"] or call == "pair":
                 rec["status"] = 404
                 self._send(h, 404, b"", None, None)
@@ -291,6 +292,11 @@ class PeerServer:
             return 200, b"{}"
         if call == "group-sync":
             return self._group_sync(j)
+        if call == "group-proof":
+            # Groups 8.5: the proof this suite named, in one page; any other,
+            # the 404 not-found.
+            ans = self.group_proofs.get(j.get("checkpoint")) if isinstance(j.get("checkpoint"), str) else None
+            return (200, dumps(ans)) if ans is not None else (404, NOT_FOUND)
         if call == "play":
             return self._play(j, rec)
         if call == "previews":
