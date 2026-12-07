@@ -30,7 +30,7 @@ the **host**, plugs in through a few interfaces.
 | `catalog`: offers, wants, library IDs, serving and reading titles | its own stream routes for its own people, and the viewer route that serves a peer's media to a browser |
 | `playback` and `media`, both sides: checks, copy and track choice, counts, tickets, expiry, the relay's checks | where data lives: it implements storage |
 | `video` and `music`: title keys, what a title carries | |
-| `groups`: events, rights, mail, `group-sync`, `group-push`, `group-pair`, `group-join` | |
+| `groups`: events, rights, mail, `group-sync`, `group-push`, `group-pair`, `group-join`, `group-proof` | |
 
 ## The documents
 

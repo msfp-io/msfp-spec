@@ -768,6 +768,7 @@ type groupsFile struct {
 	Overflow   []gOverflow `json:"overflow"`
 	Checkpoint gCheckpoint `json:"checkpoint"`
 	Lines      []gLines    `json:"lines"`
+	Wrong      []gWrong    `json:"wrongDocument"`
 }
 
 // gJoinProof is group-join's proof (groups section 8.4) of the code above,
@@ -803,7 +804,8 @@ func genV0Groups() []byte {
 			"joinProof: group-join's proof of that code (groups section 8.4) by D, already paired with B: HMAC-SHA256 keyed with the code's secret over msfp-group-join-1 and a line feed, then D's 32 raw public-key bytes.",
 			"overflow: a member's events alone, apart from events (groups section 3.2): more than 100 dated in one UTC day, or more than 10 profiles, each signed with the member's key, prove overflow; day is the earliest such day (from then on none of its events counts). An event signed by another key than the member's isn't kept, so it proves nothing.",
 			"checkpoint: A's checkpoint (groups section 3.7) of the valid events above, every member at its last replayed seq (a checkpoint should leave the last 30 days out; these examples don't). document is the state document's exact bytes, state its SHA-256 (base64url), as in the event; coveredIds the IDs of the events it covers, sorted by member ID, then seq, then ID, and covered the SHA-256 of their 32-byte values one after another.",
-			"lines: sets of A's checkpoints (A owns the group at every ownerSeq here). lines is each member's retirement line, the highest seq any of them gives it; selected the one the replay starts from, the highest ownerSeq, then the lowest ID; proofs the pairs that prove the owner misbehaved, sorted: equivocation (two at one ownerSeq) or regression (a member lower in the one of higher ownerSeq; a member a checkpoint leaves out is never lower).",
+			"lines: sets of A's checkpoints (A owns the group at every ownerSeq here). lines is each member's retirement line, the highest seq any of them gives it; selected the one the replay starts from, the highest ownerSeq, then the lowest ID; proofs the pairs that prove the owner misbehaved, sorted: equivocation (two at one ownerSeq) or regression (a member lower in the one of higher ownerSeq; a member a checkpoint leaves out is never lower). Each checkpoint after the first names it in from.",
+			"wrongDocument: a checkpoint, the one its from names (none here: it started from founded), its state document and the events its covered names, in that order (groups section 3.7). wrong means the replay of those events alone, from that document (from founded here), doesn't give the document, or one of them is out of the checkpoint's range: a proof against the owner, which freezes it.",
 			"mail: N's request to C (groups section 5), sealed with HPKE base mode, DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, AES-128-GCM, to C's encryption key; recipientX25519Private opens it. Opened, it holds address, nextCommitment and inbound (certificates optional), no name: a member's name is its profile's. info and aad are hex. The generator seals with a fixed ephemeral key, and opens with Go's crypto/hpke.",
 		},
 		Keys: map[string]string{"a": keyA.text(), "b": keyB.text(), "c": keyGC.text(), "n": keyGN.text(), "d": keyGD.text(), "e": keyGE.text()},
@@ -812,6 +814,6 @@ func genV0Groups() []byte {
 			makeGroupCode(core0.prefix, keyB.pub, secret, expires, gid, "Family", "https://b.example.org"), b64.EncodeToString(sha(secret))},
 		Mail:     groupMail(g),
 		Join:     gJoinProof{"d", joinProof(secret, keyGD.pub)},
-		Overflow: cv.Overflow, Checkpoint: cv.Checkpoint, Lines: cv.Lines,
+		Overflow: cv.Overflow, Checkpoint: cv.Checkpoint, Lines: cv.Lines, Wrong: cv.Wrong,
 	})
 }

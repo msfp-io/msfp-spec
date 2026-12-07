@@ -333,10 +333,11 @@ func linesCases(g string, first gCheckpoint) []gLines {
 	a, b, c := keyA.text(), keyB.text(), keyGC.text()
 	aSeq := first.Watermarks[a] + 1 // the first checkpoint's own seq
 	doc := b64.EncodeToString(sha([]byte("a state document these cases don't replay")))
+	// Each starts from the first one: its from names it.
 	cp := func(name string, sq, ownerSeq int64, wm map[string]int64) gEvent {
 		return signEvent(name, keyA, map[string]any{"group": g, "type": "checkpoint", "signer": a, "member": a,
 			"seq": sq, "date": groupDate + 60*sq, "ownerSeq": ownerSeq, "watermarks": wm, "state": doc,
-			"covered": b64.EncodeToString(sha([]byte(name)))})
+			"covered": b64.EncodeToString(sha([]byte(name))), "from": first.Event.ID})
 	}
 	cp10 := first.Event
 	cp11 := cp("A raises B to 6 at ownerSeq 11, leaving the others out", aSeq+1, 11, map[string]int64{b: 6})
@@ -358,12 +359,53 @@ func linesCases(g string, first gCheckpoint) []gLines {
 	return cases
 }
 
+// ---- a wrong document (section 3.7) ------------------------------------------------
+
+type gWrong struct {
+	Name        string   `json:"name"`
+	Checkpoints []gEvent `json:"checkpoints"` // the checkpoint, then the one its from names (none here)
+	Document    string   `json:"document"`
+	Events      []gEvent `json:"events"` // those its covered names, in its order
+	Wrong       bool     `json:"wrong"`
+}
+
+// wrongCases replays the first checkpoint's covered events from founded:
+// its own document is theirs; the same checkpoint signed over another
+// document (another name) is a wrong document.
+func wrongCases(valid []gEvent, first gCheckpoint) []gWrong {
+	byID := map[string]gEvent{}
+	for _, e := range valid {
+		byID[e.ID] = e
+	}
+	var covered []gEvent
+	for _, id := range first.CoveredIDs {
+		covered = append(covered, byID[id])
+	}
+	other := []byte(strings.Replace(first.Document, `"name":"Family"`, `"name":"Family, renamed by the owner alone"`, 1))
+	if string(other) == first.Document {
+		panic("the document's name isn't Family")
+	}
+	var p map[string]any
+	if err := json.Unmarshal([]byte(first.Event.Payload), &p); err != nil {
+		panic(err)
+	}
+	p["state"] = b64.EncodeToString(sha(other))
+	bad := signEvent("A's checkpoint at ownerSeq 10, over another document", keyA, p)
+	return []gWrong{
+		{Name: "the checkpoint's own document: the replay gives it", Checkpoints: []gEvent{first.Event},
+			Document: first.Document, Events: covered},
+		{Name: "the same events and watermarks, the document renamed: a wrong document", Checkpoints: []gEvent{bad},
+			Document: string(other), Events: covered, Wrong: true},
+	}
+}
+
 // ---- in the file --------------------------------------------------------------------
 
 type gCheckpoints struct {
 	Overflow   []gOverflow `json:"overflow"`
 	Checkpoint gCheckpoint `json:"checkpoint"`
 	Lines      []gLines    `json:"lines"`
+	Wrong      []gWrong    `json:"wrongDocument"`
 }
 
 func checkpointVectors(events []gEvent, g string) gCheckpoints {
@@ -374,5 +416,5 @@ func checkpointVectors(events []gEvent, g string) gCheckpoints {
 		}
 	}
 	first := checkpointOf(valid, g)
-	return gCheckpoints{Overflow: overflowCases(g), Checkpoint: first, Lines: linesCases(g, first)}
+	return gCheckpoints{Overflow: overflowCases(g), Checkpoint: first, Lines: linesCases(g, first), Wrong: wrongCases(valid, first)}
 }

@@ -3,7 +3,11 @@
 Status: Adopted 2026-12-06, written into spec/v0 (groups.md). The same
 day, `group-sync` gained a cursor (`next` and `after`, decision 13):
 without it, a copy that took a new checkpoint from an answer's first
-page never got the rest of the retired events.
+page never got the rest of the retired events. Then a wrong-document
+proof became one any copy can check (decisions 14 to 16): a checkpoint
+names the one it started from (`from`), its document counts proofs
+among its own events only, and the proof travels whole with the new
+`group-proof` call.
 
 Builds on [proposal 12](0012-groups.md) (groups). Comes from an external
 review of version 0 (a language model's, 2026-12-06), whose findings were

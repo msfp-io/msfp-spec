@@ -81,7 +81,7 @@ Spec: [core 6](../spec/v0/core.md#6-signing-requests-and-answers),
 
 | Handler | Mount at | Serves |
 |---------|----------|--------|
-| `FederationHandler()` | `<Prefix>/api/v1/federation/` | `pair`, `hello`, `rotate`, `revoke`, `libraries`, `titles`, `image`, `play`, `progress`, `stop`, `previews`, `lyrics`, `group-sync`, `group-push`, `group-pair`, `group-join`; anything else is `Config.NotFound` |
+| `FederationHandler()` | `<Prefix>/api/v1/federation/` | `pair`, `hello`, `rotate`, `revoke`, `libraries`, `titles`, `image`, `play`, `progress`, `stop`, `previews`, `lyrics`, `group-sync`, `group-push`, `group-pair`, `group-join`, `group-proof`; anything else is `Config.NotFound` |
 | `StreamHandler(fallback)` | `<Prefix>/api/v1/stream/` | peers' tickets. A `GET` with a ticket the engine doesn't know (the host's own people's, or one ended) goes to `fallback`; nil: `Config.NotFound`. `HEAD` and other methods get `405` on every media URL form, whatever the ticket |
 | `DiscoveryHandler()` | `/.well-known/msfp` at the root, whatever the prefix | `GET` and `HEAD` while on; otherwise `Config.NotFound` |
 

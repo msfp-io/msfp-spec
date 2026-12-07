@@ -121,5 +121,33 @@ func verifyCheckpoints(gf obj) []error {
 			bad("lines: %s: the result depends on the checkpoints' order", name)
 		}
 	}
+	// A wrong document: the hashes are the checkpoint's, and wrong says
+	// whether the replay of its covered events from founded gives another
+	// document.
+	for _, v := range gf["wrongDocument"].([]any) {
+		c := v.(obj)
+		name := str(c, "name")
+		cps := envelopes("wrongDocument", c["checkpoints"].([]any))
+		events := envelopes("wrongDocument", c["events"].([]any))
+		k, err := check(cps[0], g, 1<<62)
+		if err != nil || k.typ != "checkpoint" || k.signer != keyA.text() || len(cps) != 1 || k.p["from"] != nil {
+			bad("wrongDocument: %s: not A's checkpoint started from founded: %v", name, err)
+			continue
+		}
+		doc := str(c, "document")
+		if b64.EncodeToString(sha([]byte(doc))) != strOf(k.p, "state") {
+			bad("wrongDocument: %s: state isn't the document's SHA-256", name)
+		}
+		var ids []string
+		for _, e := range events {
+			ids = append(ids, e.ID)
+		}
+		if coveredHash(ids) != strOf(k.p, "covered") {
+			bad("wrongDocument: %s: the events aren't those covered names", name)
+		}
+		if replayed := checkpointOf(events, g).Document; (replayed != doc) != (c["wrong"] == true) {
+			bad("wrongDocument: %s: wrong isn't whether the replay gives another document", name)
+		}
+	}
 	return errs
 }

@@ -263,7 +263,7 @@ same, from its first event above its retirement line on.
 | `unbanned` | the owner | `ban` (the `banned` event's ID), `ownerSeq` | |
 | `left` | the member itself | | not the owner: the owner gives the group away first |
 | `dissolved` | the owner | `keepPairings` (boolean), `ownerSeq` | the last event: nothing after it is kept |
-| `checkpoint` | the owner | `watermarks` (object: per member ID, a `seq`; only the members it raises), `state` (SHA-256 of its state document, base64url), `covered` (SHA-256 of the IDs of the events it covers, base64url), `ownerSeq` | section 3.7 |
+| `checkpoint` | the owner | `watermarks` (object: per member ID, a `seq`; only the members it raises), `state` (SHA-256 of its state document, base64url), `covered` (SHA-256 of the IDs of the events it covers, base64url), `from` (the ID of the checkpoint whose state document it started from; absent: it started from `founded`), `ownerSeq` | section 3.7 |
 | `rotated` | the member, with its new key | `statement`: an object with `oldKey`, `newKey`, `nextCommitment` (optional), `date`, `oldSignature` and `newSignature`, as in `rotate` ([core section 9.3](core.md#93-rotate)) | the statement verifies as core section 12.2 says; `oldKey` is the member's current key; when its `profile` holds a commitment, SHA-256 of `newKey` matches it |
 | `revoked` | the member | `statement`: an object with `key`, `date` and `signature`, as in `revoke` ([core section 9.4](core.md#94-revoke)); `lastSeq` | the statement verifies as core section 12.6 says, and its `key` is one of the member's keys (its member ID, or a key a kept `rotated` moved it to); the member's events signed with the revoked key after `lastSeq` don't count (those under its next key, from its `rotated` on, do); with two, the lower `lastSeq` holds |
 
@@ -413,7 +413,12 @@ no new selection, no line raised, nothing dropped, the state it had.
 watermark: a `seq` up to which it keeps every event of that member,
 ready and replayed. It should leave each member's last 30 days out, so
 that events still on their way have time to arrive. It replays its copy
-up to those watermarks, every other member up to its line, writes the
+from its selected checkpoint's state document (from `founded`, without
+one), each raised member up to its watermark, every other member up to
+its line. Only the events of that replay count toward the proofs of
+section 3.2 in it: a proof among later events takes its member out in
+the replays that follow, never in this document, so that the copies
+that check it (below) see exactly what the owner saw. It writes the
 state document of that replay (below), and signs `checkpoint` with:
 
 - `watermarks`: each member it raises, with its watermark, higher than
@@ -423,6 +428,8 @@ state document of that replay (below), and signs `checkpoint` with:
 - `covered`: SHA-256 of the IDs of the events between each raised
   member's line and its watermark (32 bytes each, decoded), sorted by
   member ID, then `seq`, then ID, base64url.
+- `from`: the ID of the selected checkpoint it started from; absent when
+  it started from `founded`.
 
 An event is at most 4,096 bytes, so a checkpoint raises about 60 members
 at most: a group with more needs several, one after another, each with
@@ -472,13 +479,27 @@ owner misbehaved:
 - two checkpoints where the one with the higher `ownerSeq` gives a
   member a lower `seq` than the other does (a member a checkpoint leaves
   out is never lower);
-- a checkpoint and its state document, the state document it started
-  from, and the events its `covered` names, whose replay doesn't give
-  its document. Only a copy that still holds those events can make
-  this one.
+- a **wrong document**: a checkpoint and its state document, the
+  checkpoint its `from` names and that one's state document (none
+  without `from`: the replay starts from `founded`), and the events its
+  `covered` names, whose replay as "Making one" says doesn't give its
+  document, or among which one is of a member it doesn't raise, above
+  its member's watermark, or at or below its member's `seq` in the
+  `from` document. The replay is of those events
+  alone, with the members' keys and the retired events the copy keeps
+  (section 3.2's caps of a day count them). Only a copy that still holds
+  those events can make this one; it passes them on with the proof, so
+  that any copy can check it alone. A copy that can't check each of
+  those events' signatures against its member's keys (a `rotated` it
+  lacks) makes no proof of it until it can.
 
 A copy that finds one keeps it and passes it on, as for equivocation,
-and the owner is frozen (section 3.5). The two checkpoints of the first
+and the owner is frozen (section 3.5). A wrong document travels apart
+from the events: the members name the checkpoints they hold one of in
+`group-sync` and `group-push`, and fetch it with `group-proof` (section
+8.5). A copy keeps at most one wrong-document proof per owner, the one
+with the lowest `ownerSeq`, and fetches none at or above an `ownerSeq`
+its owner is already frozen from. The two checkpoints of the first
 two are the selected one or one that gives a line, or older ones a copy
 chose to keep: how long a copy keeps checkpoints it no longer needs is
 its own choice. Keeping them finds more proofs; it never changes the
@@ -621,6 +642,11 @@ exchanges them with the members it is paired with through that group.
   step 2): every member has at least one way in.
 - **A ban or a dissolution** is passed on before anything else is done
   with it (section 7).
+- **A wrong-document proof** (section 3.7) is named in `proofs`, by its
+  checkpoint's ID, in every `group-sync` answer and in a `group-push` to
+  every paired member as soon as the member holds it. A member that
+  lacks it fetches it with `group-proof` (section 8.5) from the member
+  that named it, checks it, and names it in turn.
 
 **No way in.** A member whose links through a group have all ended has no
 way in: nothing it signs or sends leaves it, and nothing from the others
@@ -683,7 +709,7 @@ about a group the receiver isn't in, or from a caller the receiver
 doesn't hear for that group, gets the signed `404` `not-found`
 ([core section 6.6](core.md#66-signing-answers-and-checking-them)).
 
-**Who is heard** (core section 6.5): on `group-sync` and `group-push`, a
+**Who is heard** (core section 6.5): on `group-sync`, `group-push` and `group-proof`, a
 peer in state `paired` that is a member of the group in the receiver's
 copy, or that the receiver called `group-join` on for the group and is
 waiting for; on `group-join`, a peer in state `paired`; on `group-pair`, a member of the group in the receiver's copy, not
@@ -717,6 +743,7 @@ Answer `200`:
 | `have` | object | the receiver's own, as in the request |
 | `more` | boolean | `true`: there is more; call again |
 | `next` | string | when `more` is `true`: where the next call goes on from, at most 256 characters, opaque to the caller |
+| `proofs` | array of string | the IDs of the checkpoints the receiver holds a wrong-document proof of (section 3.7); absent: none |
 
 **Going on.** While `more` is `true`, the caller calls again with `after`
 set to the answer's `next`, and the same `checkpoint` and `have` as in
@@ -734,7 +761,8 @@ The caller then pushes what the receiver lacks (`group-push`).
 ### 8.2 group-push
 
 Request: `group` (string), `events` (array, at most 500), `mail` (array,
-at most 100). Answer `200`, signed, with `{}`. The receiver keeps what
+at most 100), `proofs` (array of string, as in `group-sync`'s answer;
+absent: none). Answer `200`, signed, with `{}`. The receiver keeps what
 sections 3.2 and 5 allow, and ignores the rest.
 
 ### 8.3 group-pair
@@ -798,6 +826,37 @@ The caller keeps the group as one it is joining, through the receiver,
 and hears the receiver's `group-push` for it (section 8). Accepted, the
 receiver signs `joined` and pushes the list (section 6), as for a
 newcomer that used `pair`.
+
+### 8.5 group-proof
+
+A member fetches a wrong-document proof (section 3.7) that another
+named in `proofs`. Request:
+
+| Field | Type | Required | Content |
+|-------|------|----------|---------|
+| `group` | string | yes | the group's ID |
+| `checkpoint` | string | yes | the ID of the checkpoint the proof is about |
+| `after` | string | no | the `next` of the previous answer, to go on from there |
+
+Answer `200`:
+
+| Field | Type | Content |
+|-------|------|---------|
+| `checkpoints` | array | without `after`: the envelopes of that checkpoint and of the one its `from` names (absent: `from` is) |
+| `state` | string | without `after`: base64url of that checkpoint's state document |
+| `from` | string | without `after`, when the checkpoint has `from`: base64url of that one's state document |
+| `events` | array | the envelopes its `covered` names, sorted by member ID, then `seq`, then ID, at most 500 |
+| `more` | boolean | `true`: there is more; call again |
+| `next` | string | when `more` is `true`: where the next call goes on from, at most 256 characters, opaque to the caller |
+
+The caller goes on as with `group-sync` (section 8.1). A receiver that
+can't go on from an `after` answers as without it; one that doesn't hold
+that proof answers the signed `404` `not-found`. Once it has every
+page, the caller checks the proof as section 3.7 says: the documents'
+SHA-256 against the checkpoints' `state`, the events' IDs against
+`covered`, then the replay. A proof that doesn't hold is dropped, and
+the member that sent it isn't asked for it again until it names it in a
+later `proofs`.
 
 ## 9. Sharing and limits
 
@@ -883,7 +942,9 @@ event. A member that accepts
   a checkpoint leaves out of its state while covering its `seq` is gone
   for good. An owner caught with two checkpoints at one `ownerSeq`, a
   line lowered or a wrong document is frozen (section 3.5), but its
-  checkpoints keep working: they are what copies dropped history on.
+  checkpoints keep working: they are what copies dropped history on. A
+  wrong document travels with the events it covers (section 8.5), so
+  that a copy that dropped them can check it too.
 - **Mail** is readable by its recipient only; the members carrying it see
   who writes to whom, and when.
 - **Outside the group** nothing changes: no call of this part is answered
@@ -957,3 +1018,17 @@ part ([proposal 20](../../proposals/0020-overflow-and-checkpoints.md)):
     checkpoint from the first page asked by `have` next, and never got
     the rest of the retired events: names, keys and bans could be
     missing from its copy.
+14. **A checkpoint names where it started** (section 3.7): `from`, the ID
+    of the checkpoint whose state document it started from. Without it,
+    a copy missing a later checkpoint would replay from an older
+    document and find a wrong document in an honest owner's checkpoint.
+15. **A checkpoint's document counts proofs among its own events only**
+    (section 3.7): those up to its watermarks, and up to each member's
+    line for the others. A proof among later events takes its member out
+    in the replays that follow. Otherwise a copy checking the document
+    from the covered events couldn't find what the owner found.
+16. **A wrong-document proof travels whole** (sections 3.7, 6 and 8.5):
+    the checkpoints holding one are named in `proofs` in `group-sync` and
+    `group-push`, and fetched with `group-proof`, the two documents and
+    the covered events by pages, so that every copy can check it, and
+    every copy freezes the owner.

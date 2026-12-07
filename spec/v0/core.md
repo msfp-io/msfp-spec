@@ -258,6 +258,7 @@ Cases, valid and not, are in
   | group-push | `group-push` | a member calls the members it is linked with through the group, and the maker, to a server waiting to join through it | [groups](groups.md#82-group-push) |
   | group-pair | `group-pair` | a member calls the member whose request it accepted, or that answered its own | [groups](groups.md#83-group-pair) |
   | group-join | `group-join` | a server paired with a group code's maker calls the maker | [groups](groups.md#84-group-join) |
+  | group-proof | `group-proof` | a member calls the member that named a wrong-document proof it lacks | [groups](groups.md#85-group-proof) |
 
   A call's path is its name, under the base; a part's calls are made
   only while that part is on between the two (section 10.4), except
@@ -1589,7 +1590,7 @@ suspended, since its current key is the new one.
 | `media` | carries MSFP Media's [fetching](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/fetching.md); adds the stream root, its certificates, who may fetch, the scan ticket | plain `GET`s under the stream root | the core |
 | `video` | carries MSFP Media's [video](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/video.md) (films, series and extras); adds who sees `local` titles, how extras and previews count, when sheets may be fetched | `previews`; it adds to `titles`, `play` and the media | `catalog`, `playback` and `media` |
 | `music` | carries MSFP Media's [music](https://github.com/msfp-io/msfp-media/blob/main/spec/v0/music.md) (artists, albums and tracks); adds its limits and how they count | `lyrics`; it adds to `titles`, `play`, `progress`, `stop` and `limits` | `catalog`, `playback` and `media` |
-| `groups` | MSFP's own: groups of servers, events, mail, pairing through a group | `group-sync`, `group-push`, `group-pair`, `group-join` | the core |
+| `groups` | MSFP's own: groups of servers, events, mail, pairing through a group | `group-sync`, `group-push`, `group-pair`, `group-join`, `group-proof` | the core |
 
 The core and each part have their own version, an integer. Version 0 of
 each is this document and [catalog.md](catalog.md),
