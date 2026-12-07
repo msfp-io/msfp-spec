@@ -7,7 +7,9 @@ page never got the rest of the retired events. Then a wrong-document
 proof became one any copy can check (decisions 14 to 17): a checkpoint
 names the one it started from (`from`), its document counts proofs
 among its own events only, and the proof travels whole with the new
-`group-proof` call.
+`group-proof` call. On 2026-12-07, a checkpoint that raises a member
+past a ban raises its target up to the ban's `lastSeq` (decision 18), so
+that a recent ban of the owner's no longer holds checkpoints up.
 
 Builds on [proposal 12](0012-groups.md) (groups). Comes from an external
 review of version 0 (a language model's, 2026-12-06), whose findings were

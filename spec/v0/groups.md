@@ -412,7 +412,13 @@ no new selection, no line raised, nothing dropped, the state it had.
 **Making one.** The owner's server picks, for some members, a
 watermark: a `seq` up to which it keeps every event of that member,
 ready and replayed. It should leave each member's last 30 days out, so
-that events still on their way have time to arrive. It replays its copy
+that events still on their way have time to arrive, but every raised
+member's events up to its watermark must be replayed: a `banned` or an
+`admin` with `on` false among them raises its target, in the same
+checkpoint, at least up to its `lastSeq`, its last 30 days included,
+since it is ready only once those are replayed (section 3.5). The owner
+is raised up to its last event, since the checkpoint takes the next
+`ownerSeq`. It replays its copy
 from its selected checkpoint's state document (from `founded`, without
 one), each raised member up to its watermark, every other member up to
 its line. Only the events of that replay count toward the proofs and
@@ -1046,3 +1052,12 @@ part ([proposal 20](../../proposals/0020-overflow-and-checkpoints.md)):
     find a wrong document in an honest owner's checkpoint. The cost: on
     the day a line falls on, at least 30 days old, an inviter's joins
     before and after it are counted apart.
+
+**The owner's decision of 2026-12-07**, from implementing checkpoints:
+
+18. **A ban raises its target** (section 3.7): a checkpoint that raises
+    a member past a `banned` or an `admin` with `on` false raises the
+    target up to its `lastSeq`, its last 30 days included. The owner's
+    events all go into its checkpoint, and such an event is ready only
+    once its target's events up to `lastSeq` are replayed: otherwise a
+    recent ban of the owner's held its checkpoints up for 30 days.
