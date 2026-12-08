@@ -166,13 +166,17 @@ servers may use it), `group` (the group a group's code invites to).
 | `id`, `me` | the group's ID; this server's member ID in it |
 | `via` | the inviter, until the list arrives from it |
 | `events`, `held` | signed events kept (`{event, signature, received}`), counted or not: the state is their replay ([groups 3.5](../spec/v0/groups.md#35-rights)); `held` is no longer written (read as kept events) |
+| `document`, `waiting` | the selected checkpoint's state document (base64url, [groups 3.7](../spec/v0/groups.md#37-checkpoints)); the checkpoints that would be selected, kept aside until their document comes |
+| `wrong` | the proof of a wrong document this copy holds, the lowest `ownerSeq`'s: the owner is frozen from it on ([groups 3.7](../spec/v0/groups.md#37-checkpoints)) |
 | `mail` | sealed requests and answers passed on, until they expire (`{id, mail, signature, expires}`) |
 | `mailKey` | this server's X25519 key for the group's mail, sealed (`msfp group mail key`) |
 | `accept`, `offers`, `local`, `pool` | how this server answers requests; host library IDs it offers the group; whether it shares local titles with it; the pool it lends |
 | `hidden` | the members' libraries this server doesn't show from the group (`{member, library}`: a member ID, the library's public ID); it shows everything else they offer it |
 | `requests` | members' requests waiting for the operator: `{mail, from, name, address, nextCommitment, inbound, pins, received}` |
-| `refused`, `sent`, `used` | members whose requests were refused; requests and answers sent (`{id, to, kind, expires}`); mail IDs a `group-pair` used |
+| `refused`, `sent`, `used` | members whose requests were refused; requests and answers sent (`{id, to, kind, expires}`); mail IDs a `group-pair` used, as a former version kept them (no longer written) |
+| `spent`, `handled` | mail IDs a `group-pair` used, and mails to this server it handled, each until it would have expired (`{id, expires}`, Unix seconds): one that comes back isn't kept again ([groups 5](../spec/v0/groups.md#5-requests-and-answers-the-mail)) |
 | `synced` | the last sync with the members |
+| `since` | when this server made or joined the group: its pool is tried before those of the groups it made or joined later ([groups 9](../spec/v0/groups.md#9-sharing-and-limits)); zero for a group kept by a former version |
 | `joining` | when this server called `group-join` to join through `via`, a peer already (zero: it used `pair`) |
 | `joins` | `paired` peers that used this server's code for the group, waiting for its operator: `{peer, received}` |
 

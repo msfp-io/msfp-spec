@@ -6,8 +6,12 @@ MSFP is a protocol between media servers. Two servers pair, then each
 reads the other's catalog and streams the titles it wants from it. Every
 call is an HTTPS `POST` with a JSON body, and every request and answer is
 signed with the server's Ed25519 key. Titles are named by public IDs
-(TMDB for films and series, MusicBrainz for music), so two servers agree
-on what a title is without sharing files or accounts. Servers pair by
+(TMDB or TheTVDB for films and series, MusicBrainz for music), or by a
+server's own `local` keys, so two servers agree on what a title is
+without sharing files or accounts. What MSFP carries, how a title and its
+copies are described, listed, played and fetched, is
+[MSFP Media](https://github.com/msfp-io/msfp-media), a language of its
+own ([proposal 19](proposals/0019-msfp-media.md)). Servers pair by
 hand, from a one-line code, or through a group.
 
 **Status: version 0, a draft.** Anything may change between drafts;
@@ -22,12 +26,12 @@ parts, and has a glossary. Then read the core.
 
 | Folder | What it holds |
 |--------|---------------|
-| [spec/](spec/v0/README.md) | the specification: version 0, the [registry](spec/registry.md) of the values that describe media and of title-key and `ids` schemes, and earlier drafts as history |
+| [spec/](spec/v0/README.md) | the specification: version 0, the [registry](spec/registry.md) (which moved to MSFP Media's), and earlier drafts as history |
 | [proposals/](proposals/README.md) | changes to the specification, adopted or under discussion |
 | [vectors/](vectors/README.md) | signed sample requests and answers, valid and invalid, for an implementation's tests |
 | [conformance/](conformance/README.md) | a test suite that pairs with your server as a peer and checks it against version 0 (Python 3, standard library only) |
 | [api/](api/README.md) | the application-side API of the MSFP libraries (informative, not part of the protocol) |
-| [tools/](tools/vectors/) | the generator of the test vectors |
+| [tools/](tools/vectors/) | the generator of the test vectors (it builds with a checkout of [msfp-media](https://github.com/msfp-io/msfp-media) beside this repository) |
 
 ## Implementations
 

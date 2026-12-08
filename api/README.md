@@ -8,10 +8,10 @@ server sends or accepts. Two servers interoperate if they follow
 
 | Piece | State |
 |-------|-------|
-| Go engine | **built**: [msfp-io/msfp-go](https://github.com/msfp-io/msfp-go) (module `github.com/msfp-io/msfp-go`, v0.8.0), package `msfp` at its root, with the toolkit `wire`, `describe` (a media file to a copy's description, with ffprobe), two stores (`store/memory`, `store/jsonfile`) and an example host (`examples/share-folder`) |
-| C# engine | **built**: [msfp-io/msfp-dotnet](https://github.com/msfp-io/msfp-dotnet), NuGet packages `Msfp.Protocol` (the toolkit), `Msfp.Engine` (the engine, with `MemoryStore` and `JsonFileStore`) and `Msfp.Describe`, 0.8.0-preview, msfp-go v0.8.0 in .NET; an example host (`examples/ShareFolder`) |
+| Go engine | **built**: [msfp-io/msfp-go](https://github.com/msfp-io/msfp-go) (module `github.com/msfp-io/msfp-go`, v0.12.0), package `msfp` at its root, with the toolkit `wire`, `describe` (a media file to a copy's description, with ffprobe), two stores (`store/memory`, `store/jsonfile`) and an example host (`examples/share-folder`) |
+| C# engine | **built**: [msfp-io/msfp-dotnet](https://github.com/msfp-io/msfp-dotnet), NuGet packages `Msfp.Protocol` (the toolkit), `Msfp.Engine` (the engine, with `MemoryStore` and `JsonFileStore`) and `Msfp.Describe`, 0.11.0-preview, msfp-go v0.12 in .NET; an example host (`examples/ShareFolder`) |
 | Overfin on the Go engine | **built**: [overfin.md](overfin.md) |
-| The MSFP Jellyfin plugin on the C# engine | **built**: `Msfp.Engine` 0.8.0-preview |
+| The MSFP Jellyfin plugin on the C# engine | **built**: `Msfp.Engine` 0.11.0-preview |
 
 These documents describe the Go engine. The C# engine has the same
 methods in its own forms ([Go and C# forms](#go-and-c-forms)).

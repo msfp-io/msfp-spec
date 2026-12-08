@@ -255,8 +255,8 @@ The run goes in this order; the counts are the checks in each group.
 | E | 2 | core 7.4 | (`--end`) `hello` `ended`, then the unsigned `404` |
 | A | 2 | core 6.6, 8.2 | every answer that had to be signed was, and every signed refusal is a problem document |
 
-That is 191 checks in all, with `--code2`, `--group-code`, `--load` and
-`--end`, and 197 with `--watch-local` and `--watch-pause` too. A server that doesn't answer
+That is 195 checks in all, with `--code2`, `--group-code`, `--load` and
+`--end`, and 201 with `--watch-local` and `--watch-pause` too. A server that doesn't answer
 at its address at all gets one failed S0, and nothing else runs.
 
 Every signed answer is also read as I-JSON and checked for `null`; a

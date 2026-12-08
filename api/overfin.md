@@ -13,7 +13,7 @@ plugs in as [host.md](host.md) says.
 | relations and groups | the relations of each link, groups' events, rights and mail | the panel shows relations, not links (`internal/admin/federation.go`: `AskIndividual`, `EndIndividual`, `RefuseIndividual`, `BlockPeer`) and groups (`internal/admin/federation_groups.go`) |
 | storage | the records' meaning | `store.MSFP()`: the records in its SQLite database (`internal/store/msfp.go`), groups included (`GroupsTx`) |
 | its own catalog | paging, offers, public IDs, checks | `store.MSFPCatalog` (`internal/store/msfp_catalog.go`): libraries, titles with their copies (from its copy index), with `ChangeLog` and `SeqBumper` on its `title_changes` log |
-| peers' playbacks here | checks, copy and tracks, the pairing's counts, tickets, expiry | `api.PeerHost` (`internal/api/peerhost.go`) as Playback and Media: Jellyfin plays the copy, within the server's transcodes less those kept for its own people; a remux Jellyfin turns out to re-encode, found at the first progress, goes into the pairing's transcodes (`Slot.Transcoding`), and is stopped when none is left; a copy of several files (Jellyfin's stacked parts, `PartCount`) is left out of the catalog, and `not-playable` if asked, since Jellyfin streams its parts apart |
+| peers' playbacks here | checks, copy and tracks, the pairing's counts, tickets, expiry | `api.PeerHost` (`internal/api/peerhost.go`) as Playback and Media: the copy plays through the same executor as the server's own people's (package `delivery`), the file from disk or a remux or a transcode made by Overfin's own ffmpeg, within the server's transcodes less those kept for its own people; a copy of several files (`Parts` above 1) is left out of the catalog, and `not-playable` if asked |
 | its viewers on peers | `Play`, `Progress`, `Stop`, `Fetch` | accounts, profiles, its browser route (`internal/api/peerplay.go`, `stream.go`) |
 | connections out | TLS, pins, no redirects | `internal/outbound` as the Dialer: direct, or through the gateway on the backend, addresses checked either way |
 | sealing | the contexts | its `seal.Box` (the store's `Sealer`) |
@@ -87,6 +87,6 @@ the record at each write.
   (`playback.PeerPrefix` + peer ID), so the live view shows both.
 - Its next key is exported as `msfp-next-key-1.` only; the `overfin-`
   form is no longer accepted.
-- Overfin's own Jellyfin plugin, its companion, speaks no MSFP. The MSFP
-  Jellyfin plugin (`jellyfin-plugin-msfp`) is another host, apart from
-  Overfin, on the C# engine (`Msfp.Engine` 0.8.0-preview).
+- Overfin runs no Jellyfin. The MSFP Jellyfin plugin
+  (`jellyfin-plugin-msfp`) is another host, apart from Overfin, on the C#
+  engine (`Msfp.Engine` 0.11.0-preview).
